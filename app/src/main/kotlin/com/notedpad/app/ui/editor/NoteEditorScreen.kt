@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -618,15 +620,27 @@ fun NoteEditorScreen(
                 }
             }
 
-            // Liquid Glass Button row: each button its own body, 10 dp apart.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Liquid Glass Button row: gaps live inside AnimatedVisibility so siblings never jump on frame 1.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val topReducedMotion = NotesTheme.reducedMotion
+                val topEnter = if (topReducedMotion) {
+                    fadeIn(IosMotion.fastFade(true))
+                } else {
+                    expandHorizontally(tween(220, easing = IosMotion.EaseOut), expandFrom = Alignment.End) +
+                        fadeIn(tween(180, easing = IosMotion.EaseOut)) +
+                        scaleIn(tween(220, easing = IosMotion.EaseOut), initialScale = 0.92f)
+                }
+                val topExit = if (topReducedMotion) {
+                    fadeOut(IosMotion.fastExit(true))
+                } else {
+                    shrinkHorizontally(tween(160, easing = IosMotion.EaseOut), shrinkTowards = Alignment.End) +
+                        fadeOut(tween(140, easing = IosMotion.EaseOut)) +
+                        scaleOut(tween(160, easing = IosMotion.EaseOut), targetScale = 0.92f)
+                }
                 AnimatedVisibility(
                     visible = note.isLocked && state.isUnlocked,
-                    enter = IosMotion.popEnter(NotesTheme.reducedMotion),
-                    exit = IosMotion.popExit(NotesTheme.reducedMotion),
+                    enter = topEnter,
+                    exit = topExit,
                 ) {
                     IosPillButton(
                         onClick = {
@@ -636,7 +650,9 @@ fun NoteEditorScreen(
                             keyboardController?.hide()
                             viewModel.lockSessionNow()
                         },
-                        modifier = Modifier.size(IosRowHeights.Medium),
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .size(IosRowHeights.Medium),
                         shape = CircleShape,
                     ) {
                         Image(
@@ -648,17 +664,16 @@ fun NoteEditorScreen(
                     }
                 }
 
-                val reducedMotion = NotesTheme.reducedMotion
-                val pillEnter = IosMotion.standardSpring<Float>(reducedMotion)
-                val pillFadeIn = IosMotion.fastFade(reducedMotion)
-                val pillExit = IosMotion.fastExit<Float>(reducedMotion)
                 AnimatedVisibility(
                     visible = state.isUnlocked && (state.canUndo || state.canRedo),
-                    enter = if (reducedMotion) fadeIn(pillFadeIn) else scaleIn(pillEnter, initialScale = 0.90f) + fadeIn(pillFadeIn),
-                    exit = if (reducedMotion) fadeOut(pillExit) else scaleOut(pillExit, targetScale = 0.94f) + fadeOut(pillExit),
+                    enter = topEnter,
+                    exit = topExit,
                 ) {
                     // Two separate Buttons; a disabled one dims to 45% (IosPillButton's disabled alpha).
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.padding(end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         IosPillButton(
                             onClick = { viewModel.undo() },
                             enabled = state.canUndo,
@@ -954,19 +969,21 @@ fun NoteEditorScreen(
                 }
 
                 val editorReducedMotion = NotesTheme.reducedMotion
-                val doneFadeIn = IosMotion.fastFade(editorReducedMotion)
-                val doneExit = IosMotion.fastExit<Float>(editorReducedMotion)
                 AnimatedVisibility(
                     visible = state.isUnlocked && (isEditingText || showFormatSheet),
                     enter = if (editorReducedMotion) {
-                        fadeIn(doneFadeIn)
+                        fadeIn(IosMotion.fastFade(true))
                     } else {
-                        scaleIn(IosMotion.standardSpring(false), initialScale = 0.92f) + fadeIn(doneFadeIn)
+                        expandHorizontally(tween(220, easing = IosMotion.EaseOut), expandFrom = Alignment.End) +
+                            fadeIn(tween(180, easing = IosMotion.EaseOut)) +
+                            scaleIn(tween(220, easing = IosMotion.EaseOut), initialScale = 0.92f)
                     },
                     exit = if (editorReducedMotion) {
-                        fadeOut(doneExit)
+                        fadeOut(IosMotion.fastExit(true))
                     } else {
-                        scaleOut(doneExit, targetScale = 0.94f) + fadeOut(doneExit)
+                        shrinkHorizontally(tween(160, easing = IosMotion.EaseOut), shrinkTowards = Alignment.End) +
+                            fadeOut(tween(140, easing = IosMotion.EaseOut)) +
+                            scaleOut(tween(160, easing = IosMotion.EaseOut), targetScale = 0.92f)
                     },
                 ) {
                     IosPillButton(
@@ -982,7 +999,9 @@ fun NoteEditorScreen(
                                 durationMs = 2200L,
                             )
                         },
-                        modifier = Modifier.height(IosRowHeights.Medium),
+                        modifier = Modifier
+                            .padding(start = 10.dp)
+                            .height(IosRowHeights.Medium),
                         shape = IosShapes.Pill,
                     ) {
                         BasicText(
@@ -1217,11 +1236,20 @@ fun NoteEditorScreen(
                     }
                 }
 
-                // None here: each glass body inside FormatAaSheet animates itself (staggered rise).
+                // Expand container smoothly so the toolbar rises instead of jumping to full sheet height.
+                val formatSheetReducedMotion = NotesTheme.reducedMotion
                 AnimatedVisibility(
                     visible = showFormatSheet,
-                    enter = EnterTransition.None,
-                    exit = ExitTransition.None,
+                    enter = if (formatSheetReducedMotion) {
+                        fadeIn(IosMotion.fastFade(true))
+                    } else {
+                        expandVertically(tween(240, easing = IosMotion.EaseOut), expandFrom = Alignment.Bottom)
+                    },
+                    exit = if (formatSheetReducedMotion) {
+                        fadeOut(IosMotion.fastExit(true))
+                    } else {
+                        shrinkVertically(tween(180, easing = IosMotion.EaseOut), shrinkTowards = Alignment.Bottom)
+                    },
                 ) {
                     FormatAaSheet(
                         focusedBlock = focusedBlock,

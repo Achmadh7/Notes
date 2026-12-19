@@ -158,6 +158,7 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
@@ -282,18 +283,20 @@ object IosMotion {
         if (reducedMotion) {
             fadeIn(fastFade(true))
         } else {
-            fadeIn(fastFade(false)) +
-                expandHorizontally(standardSpring(false), expandFrom = Alignment.Start) +
-                scaleIn(standardSpring(false), initialScale = 0.5f)
+            val slide = tween<IntSize>(durationMillis = 220, easing = EaseOut)
+            fadeIn(tween(durationMillis = 180, easing = EaseOut)) +
+                expandHorizontally(slide, expandFrom = Alignment.Start) +
+                scaleIn(tween(durationMillis = 220, easing = EaseOut), initialScale = 0.90f)
         }
 
     fun slotExit(reducedMotion: Boolean = false): ExitTransition =
         if (reducedMotion) {
             fadeOut(fastExit(true))
         } else {
-            fadeOut(fastExit(false)) +
-                shrinkHorizontally(fastExit(false), shrinkTowards = Alignment.Start) +
-                scaleOut(fastExit(false), targetScale = 0.5f)
+            val slide = tween<IntSize>(durationMillis = 160, easing = EaseOut)
+            fadeOut(tween(durationMillis = 140, easing = EaseOut)) +
+                shrinkHorizontally(slide, shrinkTowards = Alignment.Start) +
+                scaleOut(tween(durationMillis = 160, easing = EaseOut), targetScale = 0.90f)
         }
 
     /** Small inline elements (badges, chips, suggestion pills) popping in and out. */
@@ -431,18 +434,18 @@ fun currentAppBackdrop(explicit: Backdrop? = null): Backdrop =
 
 enum class IosGlassMaterial { Clear, Tinted, Frosted }
 
-// Calibrated to calm clear GlassButton optics (onemorethink.dev) with whisper-thin hairline rims.
+// Calibrated selectively toward PrismalAGSL glass optics while staying calm and transparent on #000000.
 object IosGlassDefaults {
-    val ClearBlur: Dp = 1.5.dp
+    val ClearBlur: Dp = 4.5.dp
     val TintedBlur: Dp = 4.dp
     val CardBlur: Dp = 3.dp
-    val PaneBlur: Dp = 6.dp
+    val PaneBlur: Dp = 10.dp
     const val ClearTintLight = 0.12f
     const val ClearTintDark = 0.06f
     const val CardTintLight = 0.64f
     const val CardTintDark = 0.30f
-    const val PaneTintLight = 0.60f
-    const val PaneTintDark = 0.26f
+    const val PaneTintLight = 0.66f
+    const val PaneTintDark = 0.36f
     const val DialogScrimAlpha = 0.28f
 }
 
@@ -550,7 +553,17 @@ private fun Modifier.kyantGlassSurface(
         } else {
             { null }
         },
-        innerShadow = { null },
+        innerShadow = if (isClear || isFrosted) {
+            {
+                InnerShadow(
+                    radius = 3.dp,
+                    color = Color.White,
+                    alpha = if (isDark) 0.14f else 0.22f,
+                )
+            }
+        } else {
+            { null }
+        },
         layerBlock = layerBlock,
         exportedBackdrop = exportedBackdrop,
         onDrawSurface = {
@@ -609,8 +622,8 @@ fun IosSurfaceCard(
         density = density,
         explicitAlpha = tintAlpha ?: backgroundColor?.alpha,
         explicitBlurDp = blurDp,
-        refractionHeightDp = 14.dp,
-        refractionAmountDp = 26.dp,
+        refractionHeightDp = 16.dp,
+        refractionAmountDp = 32.dp,
         elevatedShadow = elevatedShadow,
         exportedBackdrop = panelLayer,
     )

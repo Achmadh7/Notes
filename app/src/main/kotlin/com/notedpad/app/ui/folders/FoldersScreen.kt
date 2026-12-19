@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -486,12 +487,24 @@ fun FoldersScreen(
                     onClick = {
                         if (state.isSelecting) viewModel.setSelectionMode(false) else viewModel.toggleEditMode()
                     },
-                    modifier = Modifier.height(IosRowHeights.Medium),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 72.dp)
+                        .height(IosRowHeights.Medium),
                     shape = IosShapes.Pill,
                 ) {
                     AnimatedContent(
                         targetState = state.isEditing || state.isSelecting,
-                        transitionSpec = { IosMotion.glassSwap(reducedMotion) },
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(IosMotion.fastFade(true)) togetherWith fadeOut(IosMotion.fastExit(true))
+                            } else {
+                                (fadeIn(tween(160, easing = IosMotion.EaseOut)) +
+                                    scaleIn(tween(180, easing = IosMotion.EaseOut), initialScale = 0.94f)) togetherWith
+                                    (fadeOut(tween(120, easing = IosMotion.EaseOut)) +
+                                        scaleOut(tween(120, easing = IosMotion.EaseOut), targetScale = 0.94f))
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
                         label = "FoldersEditDone",
                     ) { done ->
                         BasicText(
@@ -1256,62 +1269,81 @@ private fun FolderRow(
             )
         }
 
-        AnimatedVisibility(
-            visible = !isEditing && !isSelecting,
-            enter = IosMotion.popEnter(reducedMotion),
-            exit = IosMotion.popExit(reducedMotion),
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            IosCountBadge(
-                value = item.noteCount,
-            ) { count ->
-                BasicText(
-                    text = count.toString(),
-                    style = typography.subheadline.copy(
-                        color = colors.labelSecondary,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            if (hasChildren) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clickable(onClick = onToggleExpand),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        imageVector = NotesIcons.ChevronRight,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        colorFilter = ColorFilter.tint(colors.accentGold),
-                        modifier = Modifier
-                            .size(16.dp)
-                            .graphicsLayer { rotationZ = chevronRotation },
-                    )
-                }
-            } else {
-                Image(
-                    imageVector = NotesIcons.ChevronRight,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(colors.labelTertiary),
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-          }
+        // Single trailing slot swaps in place so the folder title never jumps sideways.
+        val trailingMode = when {
+            isSelecting -> 2
+            isEditing && !item.folder.isSystem -> 1
+            !isEditing -> 0
+            else -> 2
         }
-        AnimatedVisibility(
-            visible = isEditing && !isSelecting && !item.folder.isSystem,
-            enter = IosMotion.popEnter(reducedMotion),
-            exit = IosMotion.popExit(reducedMotion),
+        Box(
+            modifier = Modifier.defaultMinSize(minWidth = 52.dp),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            BasicText(
-                text = "Rename",
-                style = typography.footnote.copy(
-                    color = colors.accentGold,
-                    fontWeight = FontWeight.Medium,
-                ),
-            )
+            AnimatedContent(
+                targetState = trailingMode,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(IosMotion.fastFade(true)) togetherWith fadeOut(IosMotion.fastExit(true))
+                    } else {
+                        (fadeIn(tween(180, easing = IosMotion.EaseOut)) +
+                            scaleIn(tween(200, easing = IosMotion.EaseOut), initialScale = 0.92f)) togetherWith
+                            (fadeOut(tween(140, easing = IosMotion.EaseOut)) +
+                                scaleOut(tween(140, easing = IosMotion.EaseOut), targetScale = 0.92f))
+                    }
+                },
+                contentAlignment = Alignment.CenterEnd,
+                label = "FolderRowTrailing",
+            ) { mode ->
+                when (mode) {
+                    0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        IosCountBadge(
+                            value = item.noteCount,
+                        ) { count ->
+                            BasicText(
+                                text = count.toString(),
+                                style = typography.subheadline.copy(
+                                    color = colors.labelSecondary,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        if (hasChildren) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clickable(onClick = onToggleExpand),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Image(
+                                    imageVector = NotesIcons.ChevronRight,
+                                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                    colorFilter = ColorFilter.tint(colors.accentGold),
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .graphicsLayer { rotationZ = chevronRotation },
+                                )
+                            }
+                        } else {
+                            Image(
+                                imageVector = NotesIcons.ChevronRight,
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(colors.labelTertiary),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    1 -> BasicText(
+                        text = "Rename",
+                        style = typography.footnote.copy(
+                            color = colors.accentGold,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    else -> Spacer(modifier = Modifier.size(1.dp))
+                }
+            }
         }
     }
 }

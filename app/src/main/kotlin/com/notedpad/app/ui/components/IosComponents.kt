@@ -50,11 +50,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +68,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -76,10 +81,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
@@ -157,6 +163,7 @@ fun ScrollEdgeFadeMask(
     // Scroll edge effect strength: alpha at the screen edge and halfway in.
     edgeAlpha: Float = 0.14f,
     midAlpha: Float = 0.04f,
+    blurDp: Dp = 8.dp,
 ) {
     val stops = if (fromTop) {
         listOf(
@@ -171,12 +178,60 @@ fun ScrollEdgeFadeMask(
             surfaceColor.copy(alpha = edgeAlpha),
         )
     }
+    val backdrop = LocalAppBackdrop.current
+    val useProgressiveBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+        backdrop != null &&
+        blurDp > 0.dp
+    val density = LocalDensity.current
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .background(Brush.verticalGradient(stops)),
-    )
+            .height(height),
+    ) {
+        // Progressive edge blur (gradient_glass concept) masked softly to 0% toward center.
+        if (useProgressiveBlur && backdrop != null) {
+            val blurPx = with(density) { blurDp.toPx() }
+            val maskStops = if (fromTop) {
+                arrayOf(
+                    0f to Color.Black,
+                    0.42f to Color.Black.copy(alpha = 0.85f),
+                    1f to Color.Transparent,
+                )
+            } else {
+                arrayOf(
+                    0f to Color.Transparent,
+                    0.58f to Color.Black.copy(alpha = 0.85f),
+                    1f to Color.Black,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(colorStops = maskStops),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { RectangleShape },
+                        effects = { blur(blurPx) },
+                        highlight = { null },
+                        shadow = { null },
+                        innerShadow = { null },
+                    ),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(stops)),
+        )
+    }
 }
 
 @Composable
