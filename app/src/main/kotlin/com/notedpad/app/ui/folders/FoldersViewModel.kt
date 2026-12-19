@@ -1,0 +1,245 @@
+package com.notedpad.app.ui.folders
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.notedpad.app.data.model.Folder
+import com.notedpad.app.data.model.FolderWithCount
+import com.notedpad.app.data.model.Note
+import com.notedpad.app.data.model.SmartFolderRule
+import com.notedpad.app.data.model.SystemFolderType
+import com.notedpad.app.data.model.TagWithCount
+import com.notedpad.app.data.repository.NotesRepository
+import com.notedpad.app.data.repository.SearchFilter
+import com.notedpad.app.data.security.NoteLockManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+data class FolderTreeRow(
+    val item: FolderWithCount,
+    val depth: Int,
+    val hasChildren: Boolean,
+    val isExpanded: Boolean,
+)
+
+data class FoldersUiState(
+    val primaryFolders: List<FolderWithCount> = emptyList(),
+    val folderTreeRows: List<FolderTreeRow> = emptyList(),
+    val parentCandidates: List<Folder> = emptyList(),
+    val deletedFolder: FolderWithCount? = null,
+    val tags: List<TagWithCount> = emptyList(),
+    val isEditing: Boolean = false,
+    val isSearchActive: Boolean = false,
+    val searchQuery: String = "",
+    val searchFilter: SearchFilter = SearchFilter.ALL,
+    val searchResults: List<Note> = emptyList(),
+    val folderNameMap: Map<String, String> = emptyMap(),
+    val unlockedNoteIds: Set<String> = emptySet(),
+    val isSelecting: Boolean = false,
+    val selectedFolderIds: Set<String> = emptySet(),
+)
+
+private data class FoldersExtras(
+    val filter: SearchFilter,
+    val unlocked: Set<String>,
+    val collapsed: Set<String>,
+    val selecting: Boolean,
+    val selected: Set<String>,
+)
+
+class FoldersViewModel(
+    private val repository: NotesRepository,
+    private val lockManager: NoteLockManager,
+) : ViewModel() {
+
+    private val vmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val isEditing = MutableStateFlow(false)
+    private val isSearchActive = MutableStateFlow(false)
+    private val searchQuery = MutableStateFlow("")
+    private val searchFilter = MutableStateFlow(SearchFilter.ALL)
+    private val collapsedFolderIds = MutableStateFlow<Set<String>>(emptySet())
+    private val isSelecting = MutableStateFlow(false)
+    private val selectedFolderIds = MutableStateFlow<Set<String>>(emptySet())
+
+    val uiState: StateFlow<FoldersUiState> = combine(
+        repository.foldersWithCounts,
+        repository.allTags,
+        isEditing,
+        isSearchActive,
+        searchQuery,
+    ) { folders, tags, editing, searchOpen, query ->
+        val filter = searchFilter.value
+        val deleted = folders.firstOrNull { it.folder.systemType == SystemFolderType.RECENTLY_DELETED }
+        val primary = folders.filter { it.folder.systemType != SystemFolderType.RECENTLY_DELETED }
+        val unlocked = lockManager.unlockedNoteIds.value
+        val results = if (searchOpen) repository.searchNotes(query, filter, unlocked) else emptyList()
+        FoldersUiState(
+            primaryFolders = primary,
+            parentCandidates = primary.map { it.folder }.filter { !it.isSystem && !it.isSmart },
+            deletedFolder = deleted,
+            tags = tags,
+            isEditing = editing,
+            isSearchActive = searchOpen,
+            searchQuery = query,
+            searchFilter = filter,
+            searchResults = results,
+            folderNameMap = folders.associate { it.folder.id to it.folder.name },
+            unlockedNoteIds = unlocked,
+        )
+    }.combine(
+        combine(
+            searchFilter,
+            lockManager.unlockedNoteIds,
+            collapsedFolderIds,
+            isSelecting,
+            selectedFolderIds,
+        ) { f, u, c, s, ids ->
+            FoldersExtras(f, u, c, s, ids)
+        },
+    ) { state, extras ->
+        val results = if (state.isSearchActive) {
+            repository.searchNotes(state.searchQuery, extras.filter, extras.unlocked)
+        } else {
+            emptyList()
+        }
+        val treeRows = buildFolderTreeRows(state.primaryFolders, extras.collapsed)
+        // Drop ids of folders that no longer exist (deleted elsewhere).
+        val existingIds = state.primaryFolders.map { it.folder.id }.toSet()
+        state.copy(
+            folderTreeRows = treeRows,
+            searchFilter = extras.filter,
+            searchResults = results,
+            unlockedNoteIds = extras.unlocked,
+            isSelecting = extras.selecting,
+            selectedFolderIds = extras.selected intersect existingIds,
+        )
+    }.stateIn(vmScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
+
+    override fun onCleared() {
+        vmScope.cancel()
+        super.onCleared()
+    }
+
+    fun toggleEditMode() {
+        isEditing.value = !isEditing.value
+        if (isEditing.value) setSelectionMode(false)
+    }
+
+    /** Multi-select for user folders (system folders such as All Notes cannot be selected). */
+    fun setSelectionMode(enabled: Boolean) {
+        isSelecting.value = enabled
+        if (enabled) isEditing.value = false else selectedFolderIds.value = emptySet()
+    }
+
+    fun toggleFolderSelection(folderId: String) {
+        val folder = repository.folders.value.firstOrNull { it.id == folderId } ?: return
+        if (folder.isSystem) return
+        val current = selectedFolderIds.value.toMutableSet()
+        if (!current.add(folderId)) current.remove(folderId)
+        selectedFolderIds.value = current
+    }
+
+    /** Deletes every selected folder; their notes go to Recently Deleted. Returns how many. */
+    fun deleteSelectedFolders(): Int {
+        val ids = selectedFolderIds.value.toList()
+        ids.forEach { repository.deleteFolder(it) }
+        setSelectionMode(false)
+        return ids.size
+    }
+
+    fun toggleFolderExpanded(folderId: String) {
+        val current = collapsedFolderIds.value.toMutableSet()
+        if (!current.add(folderId)) current.remove(folderId)
+        collapsedFolderIds.value = current
+    }
+
+    fun setSearchActive(active: Boolean) {
+        isSearchActive.value = active
+        if (!active) {
+            searchQuery.value = ""
+            searchFilter.value = SearchFilter.ALL
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        searchQuery.value = query
+    }
+
+    fun setSearchFilter(filter: SearchFilter) {
+        searchFilter.value = filter
+    }
+
+    fun createFolder(name: String, parentId: String? = null): Folder? =
+        repository.createFolder(name, parentId)
+
+    fun createSmartFolder(name: String, rule: SmartFolderRule): Folder? =
+        repository.createSmartFolder(name, rule)
+
+    fun renameFolder(folderId: String, newName: String) {
+        repository.renameFolder(folderId, newName)
+    }
+
+    fun deleteFolder(folderId: String) {
+        repository.deleteFolder(folderId)
+    }
+
+    fun createQuickNote(targetFolderId: String? = null): Note {
+        val folderId = targetFolderId ?: repository.folders.value
+            .firstOrNull {
+                !it.isSmart &&
+                    it.systemType != SystemFolderType.ALL_NOTES &&
+                    it.systemType != SystemFolderType.RECENTLY_DELETED
+            }
+            ?.id.orEmpty()
+        return repository.createNote(folderId)
+    }
+
+    private fun buildFolderTreeRows(
+        primary: List<FolderWithCount>,
+        collapsed: Set<String>,
+    ): List<FolderTreeRow> {
+        val byId = primary.associateBy { it.folder.id }
+        val childrenMap = primary.groupBy { row ->
+            val pid = row.folder.parentId
+            if (pid != null && pid in byId) pid else null
+        }
+        val rows = mutableListOf<FolderTreeRow>()
+        val visited = mutableSetOf<String>()
+
+        fun visit(parentId: String?, depth: Int) {
+            val kids = childrenMap[parentId].orEmpty()
+            for (item in kids) {
+                if (!visited.add(item.folder.id)) continue
+                val subKids = childrenMap[item.folder.id].orEmpty()
+                val isExpanded = item.folder.id !in collapsed
+                rows += FolderTreeRow(
+                    item = item,
+                    depth = depth.coerceAtMost(3),
+                    hasChildren = subKids.isNotEmpty(),
+                    isExpanded = isExpanded,
+                )
+                if (subKids.isNotEmpty() && isExpanded) {
+                    visit(item.folder.id, depth + 1)
+                }
+            }
+        }
+        visit(null, 0)
+        return rows
+    }
+
+    class Factory(
+        private val repository: NotesRepository,
+        private val lockManager: NoteLockManager,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            FoldersViewModel(repository, lockManager) as T
+    }
+}

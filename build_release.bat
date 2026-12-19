@@ -1,0 +1,55 @@
+@echo off
+setlocal
+pushd "%~dp0"
+
+echo ==========================================
+echo   Notedpad - Build Release
+echo ==========================================
+echo.
+
+if not defined JAVA_HOME if exist "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" (
+    set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+)
+
+if exist "%~dp0keystore.properties" (
+    echo Signing : release key from keystore.properties
+) else (
+    echo [WARNING] keystore.properties not found. Release will be signed with the DEBUG key.
+)
+echo.
+
+if /I "%~1"=="apk" (
+    echo Building release APK only...
+    set "TASKS=:app:assembleRelease"
+) else if /I "%~1"=="aab" (
+    echo Building release AAB only...
+    set "TASKS=:app:bundleRelease"
+) else (
+    echo Running clean + unit tests + release APK + release AAB...
+    set "TASKS=clean :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease"
+)
+
+call "%~dp0gradlew.bat" %TASKS% --console=plain --no-daemon
+set "EXIT_CODE=%ERRORLEVEL%"
+echo.
+
+if not "%EXIT_CODE%"=="0" (
+    echo [FAILED] Build failed with exit code %EXIT_CODE%.
+    goto :end
+)
+
+if not exist "%~dp0release" mkdir "%~dp0release"
+set "APK=%~dp0app\build\outputs\apk\release\app-release.apk"
+set "AAB=%~dp0app\build\outputs\bundle\release\app-release.aab"
+if /I not "%~1"=="aab" if exist "%APK%" copy /Y "%APK%" "%~dp0release\Notedpad-release.apk" >nul
+if /I not "%~1"=="apk" if exist "%AAB%" copy /Y "%AAB%" "%~dp0release\Notedpad-release.aab" >nul
+
+echo [SUCCESS] Release output in:
+echo   "%~dp0release"
+dir /B "%~dp0release"
+
+:end
+popd
+echo %cmdcmdline% | find /i "%~nx0" >nul
+if not errorlevel 1 pause
+exit /b %EXIT_CODE%

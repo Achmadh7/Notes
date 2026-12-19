@@ -1,0 +1,968 @@
+package com.notedpad.app.ui.editor
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.notedpad.app.data.model.NoteBlock
+import com.notedpad.app.data.model.SketchPoint
+import com.notedpad.app.data.model.SketchStroke
+import com.notedpad.app.ui.components.IosButtonGroup
+import com.notedpad.app.ui.components.IosButtonGroupItem
+import com.notedpad.app.ui.components.IosButtonGroupSeparator
+import com.notedpad.app.ui.components.IosGlassMaterial
+import com.notedpad.app.ui.components.IosMotion
+import com.notedpad.app.ui.components.glassSpecularBorder
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.notedpad.app.ui.components.IosPillButton
+import com.notedpad.app.ui.components.IosPlainPanel
+import com.notedpad.app.ui.components.IosRangeSlider
+import com.notedpad.app.ui.components.IosRowHeights
+import com.notedpad.app.ui.components.IosSegmentedTabs
+import com.notedpad.app.ui.components.IosShapes
+import com.notedpad.app.ui.components.IosSurfaceCard
+import com.notedpad.app.ui.components.LocalAppBackdrop
+import com.notedpad.app.ui.theme.NotesIcons
+import com.notedpad.app.ui.theme.NotesTheme
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Copies user-picked gallery photos into private app storage (`filesDir/note_media/`)
+ * with safe downsampling so images never expire across restarts or blow up heap memory.
+ */
+object NoteMediaStorage {
+    private const val MEDIA_DIR = "note_media"
+    private const val MAX_DIMENSION = 1440
+
+    suspend fun copyImageToInternalStorage(context: Context, uri: Uri): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val mediaDir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
+                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, boundsOpts)
+                }
+                val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, MAX_DIMENSION)
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, decodeOpts)
+                } ?: return@runCatching null
+
+                val destFile = File(mediaDir, "${UUID.randomUUID()}.jpg")
+                FileOutputStream(destFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                }
+                bitmap.recycle()
+                destFile.absolutePath
+            }.getOrNull()
+        }
+
+    suspend fun loadDownsampledBitmap(filePath: String, maxDim: Int = MAX_DIMENSION): ImageBitmap? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(filePath)
+                if (!file.exists()) return@runCatching null
+                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(filePath, boundsOpts)
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, maxDim)
+                }
+                BitmapFactory.decodeFile(filePath, decodeOpts)?.asImageBitmap()
+            }.getOrNull()
+        }
+
+    fun deleteFileQuietly(filePath: String) {
+        runCatching { File(filePath).delete() }
+    }
+
+    private fun computeSampleSize(width: Int, height: Int, maxDim: Int): Int {
+        if (width <= 0 || height <= 0) return 1
+        var sample = 1
+        val longest = max(width, height)
+        while (longest / sample > maxDim) {
+            sample *= 2
+        }
+        return sample
+    }
+}
+
+/**
+ * Apple Notes–style inline editable table paired with a contextual [IosButtonGroup].
+ */
+@Composable
+fun InlineTableBlockView(
+    block: NoteBlock.TableBlock,
+    isFocused: Boolean,
+    onFocus: () -> Unit,
+    onCellChange: (row: Int, col: Int, text: String) -> Unit,
+    onAddRow: () -> Unit,
+    onRemoveRow: () -> Unit,
+    onAddColumn: () -> Unit,
+    onRemoveColumn: () -> Unit,
+    onDeleteTable: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = if (isFocused) colors.accentGold.copy(alpha = 0.72f) else colors.separator
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.groupedCard)
+                .border(0.75.dp, borderColor, shape),
+        ) {
+            block.rows.forEachIndexed { rIdx, row ->
+                if (rIdx > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.75.dp)
+                            .background(colors.separator),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (rIdx == 0) {
+                                if (colors.isDark) Color.White.copy(alpha = 0.04f)
+                                else Color.Black.copy(alpha = 0.03f)
+                            } else {
+                                Color.Transparent
+                            },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    row.forEachIndexed { cIdx, cellValue ->
+                        if (cIdx > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .width(0.75.dp)
+                                    .height(38.dp)
+                                    .background(colors.separator),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                        ) {
+                            BasicTextField(
+                                value = cellValue,
+                                onValueChange = { onCellChange(rIdx, cIdx, it) },
+                                textStyle = typography.callout.copy(
+                                    color = colors.labelPrimary,
+                                    fontWeight = if (rIdx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                ),
+                                cursorBrush = SolidColor(colors.accentGold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (it.isFocused) onFocus() },
+                                decorationBox = { inner ->
+                                    if (cellValue.isEmpty() && rIdx == 0 && cIdx == 0) {
+                                        BasicText(
+                                            text = "Header",
+                                            style = typography.callout.copy(color = colors.labelTertiary),
+                                        )
+                                    }
+                                    inner()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isFocused) {
+            val cols = block.rows.firstOrNull()?.size ?: 0
+            IosButtonGroup(
+                height = IosRowHeights.Small,
+                horizontalPadding = 4.dp,
+                contentDescription = "Table Tools",
+            ) {
+                TableGroupItem("+ Row", onClick = onAddRow)
+                TableGroupItem("− Row", enabled = block.rows.size > 1, onClick = onRemoveRow)
+                IosButtonGroupSeparator(height = 16.dp)
+                TableGroupItem("+ Col", enabled = cols < 5, onClick = onAddColumn)
+                TableGroupItem("− Col", enabled = cols > 1, onClick = onRemoveColumn)
+                IosButtonGroupSeparator(height = 16.dp)
+                IosButtonGroupItem(
+                    onClick = onDeleteTable,
+                    modifier = Modifier.height(26.dp),
+                ) {
+                    Image(
+                        imageVector = NotesIcons.Trash,
+                        contentDescription = "Delete Table",
+                        colorFilter = ColorFilter.tint(colors.destructiveRed),
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .size(15.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TableGroupItem(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    IosButtonGroupItem(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(26.dp),
+    ) {
+        BasicText(
+            text = label,
+            style = typography.caption.copy(
+                color = colors.accentGold,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
+}
+
+/**
+ * Inline gallery photo attachment with rounded corners, caption field, and a clear-glass
+ * corner remove button that genuinely refracts the photo pixels behind it.
+ */
+@Composable
+fun InlineImageBlockView(
+    block: NoteBlock.ImageBlock,
+    onFocus: () -> Unit,
+    onCaptionChange: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, block.filePath) {
+        value = NoteMediaStorage.loadDownsampledBitmap(block.filePath)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val photoBackdrop = rememberLayerBackdrop()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.groupedCard)
+                .border(0.75.dp, colors.separator, RoundedCornerShape(14.dp)),
+        ) {
+            val loaded = bitmap
+            if (loaded != null) {
+                Image(
+                    bitmap = loaded,
+                    contentDescription = block.caption.ifBlank { "Attached Photo" },
+                    contentScale = ContentScale.FillWidth,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .layerBackdrop(photoBackdrop),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .layerBackdrop(photoBackdrop),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "Loading photo…",
+                        style = typography.footnote.copy(color = colors.labelSecondary),
+                    )
+                }
+            }
+
+            IosPillButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(IosRowHeights.Small),
+                shape = CircleShape,
+                containerColor = Color.Black.copy(alpha = 0.55f),
+                backdrop = photoBackdrop,
+            ) {
+                Image(
+                    imageVector = NotesIcons.Close,
+                    contentDescription = "Remove Photo",
+                    colorFilter = ColorFilter.tint(Color.White),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+
+        BasicTextField(
+            value = block.caption,
+            onValueChange = onCaptionChange,
+            textStyle = typography.footnote.copy(color = colors.labelSecondary),
+            cursorBrush = SolidColor(colors.accentGold),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .onFocusChanged { if (it.isFocused) onFocus() },
+            decorationBox = { inner ->
+                if (block.caption.isEmpty()) {
+                    BasicText(
+                        text = "Add caption…",
+                        style = typography.footnote.copy(color = colors.labelTertiary),
+                    )
+                }
+                inner()
+            },
+        )
+    }
+}
+
+/**
+ * Inline vector sketch card rendered on a Compose Canvas; tapping opens full-screen editing.
+ * Uses local backdrop refraction on the clear-glass corner pill and close button.
+ */
+@Composable
+fun InlineSketchBlockView(
+    block: NoteBlock.SketchBlock,
+    modifier: Modifier = Modifier,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    val shape = RoundedCornerShape(14.dp)
+
+    val sketchBg = if (colors.isDark) Color(0xFF161618) else Color(0xFFFCFBF8)
+    val sketchCardBackdrop = rememberLayerBackdrop {
+        drawRect(sketchBg)
+        drawContent()
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .height(block.canvasHeightDp.dp)
+            .clip(shape)
+            .background(sketchBg)
+            .border(0.75.dp, colors.separator, shape)
+            .clickable(onClick = onEdit),
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(sketchBg)
+                .layerBackdrop(sketchCardBackdrop),
+        ) {
+            drawSketchStrokes(block.strokes)
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(10.dp)
+                .clip(IosShapes.Pill)
+                .background(
+                    if (colors.isDark) Color.White.copy(alpha = 0.14f)
+                    else Color.Black.copy(alpha = 0.08f),
+                )
+                .then(
+                    if (colors.isDark) {
+                        Modifier.glassSpecularBorder(IosShapes.Pill, width = 0.5.dp, peakAlpha = 0.26f, backAlpha = 0.14f, baseAlpha = 0.08f)
+                    } else {
+                        Modifier.border(
+                            width = 0.5.dp,
+                            color = colors.separator.copy(alpha = 0.5f),
+                            shape = IosShapes.Pill,
+                        )
+                    },
+                ),
+        ) {
+            BasicText(
+                text = "Draw",
+                style = typography.caption.copy(
+                    color = colors.labelPrimary,
+                    fontWeight = FontWeight.Medium,
+                ),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+
+        IosPillButton(
+            onClick = onDelete,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(10.dp)
+                .size(IosRowHeights.Small),
+            shape = CircleShape,
+            backdrop = sketchCardBackdrop,
+        ) {
+            Image(
+                imageVector = NotesIcons.Close,
+                contentDescription = "Delete Sketch",
+                colorFilter = ColorFilter.tint(colors.labelPrimary),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+private enum class SketchTool(val label: String) {
+    PEN("Pen"),
+    HIGHLIGHTER("Marker"),
+    ERASER("Eraser"),
+}
+
+/**
+ * Full-screen Apple Notes–style vector sketch overlay with Pen, Highlighter, Eraser,
+ * [IosRangeSlider] stroke thickness control, [IosButtonGroup] Undo|Clear, 6 preset ink colors,
+ * and a custom hue/shade picker behind the rainbow swatch.
+ */
+@Composable
+fun NoteSketchOverlay(
+    initialStrokes: List<SketchStroke>,
+    modifier: Modifier = Modifier,
+    morphModifier: Modifier = Modifier,
+    // Applied to the top bar and tool panel so they stay above the canvas while it morphs.
+    chromeModifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
+    onSave: (List<SketchStroke>) -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+
+    val strokes = remember(initialStrokes) { mutableStateListOf<SketchStroke>().apply { addAll(initialStrokes) } }
+    var activePoints by remember { mutableStateOf<List<SketchPoint>>(emptyList()) }
+    var selectedTool by remember { mutableStateOf(SketchTool.PEN) }
+    var penWidth by remember { mutableFloatStateOf(4f) }
+    var markerWidth by remember { mutableFloatStateOf(16f) }
+    val activeStrokeWidth = if (selectedTool == SketchTool.HIGHLIGHTER) markerWidth else penWidth
+
+    val palette = remember(colors.isDark) {
+        listOf(
+            if (colors.isDark) 0xFFFFFFFFL else 0xFF1C1C1EL,
+            0xFFD6A015L,
+            0xFF3478F6L,
+            0xFFFF3B30L,
+            0xFF34C759L,
+            0xFFAF52DEL,
+        )
+    }
+    var selectedColorArgb by remember { mutableStateOf(palette.first()) }
+    // Custom color: hue 0..360 plus a shade 0..1 (0 = black, 0.5 = pure hue, 1 = white).
+    var showColorPicker by remember { mutableStateOf(false) }
+    var customSelected by remember { mutableStateOf(false) }
+    var customHue by remember { mutableFloatStateOf(200f) }
+    var customShade by remember { mutableFloatStateOf(0.5f) }
+    val customArgb = sketchCustomColor(customHue, customShade)
+    var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
+
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val overlayBg = if (colors.isDark) Color(0xFF121214) else Color(0xFFFCFBF8)
+    val sketchBackdrop = rememberLayerBackdrop {
+        drawRect(overlayBg)
+        drawContent()
+    }
+
+    CompositionLocalProvider(LocalAppBackdrop provides sketchBackdrop) {
+    // No full-screen background here: the morphing canvas carries overlayBg. A background on this
+    // Box fades in over the editor and hides the canvas growing out of the pen button.
+    Box(
+        modifier = modifier.fillMaxSize(),
+    ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(morphModifier)
+                    .background(overlayBg)
+                    .layerBackdrop(sketchBackdrop)
+                    .onSizeChanged { if (it.width > 0 && it.height > 0) canvasSize = it }
+                    .pointerInput(selectedTool, selectedColorArgb, activeStrokeWidth) {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                val nx = (offset.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val ny = (offset.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                if (selectedTool == SketchTool.ERASER) {
+                                    eraseNear(strokes, nx, ny)
+                                } else {
+                                    activePoints = listOf(SketchPoint(nx, ny))
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val nx = (change.position.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val ny = (change.position.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                if (selectedTool == SketchTool.ERASER) {
+                                    eraseNear(strokes, nx, ny)
+                                } else {
+                                    activePoints = activePoints + SketchPoint(nx, ny)
+                                }
+                            },
+                            onDragEnd = {
+                                if (selectedTool != SketchTool.ERASER && activePoints.isNotEmpty()) {
+                                    strokes.add(
+                                        SketchStroke(
+                                            points = activePoints,
+                                            colorArgb = selectedColorArgb,
+                                            strokeWidth = activeStrokeWidth,
+                                            isHighlighter = selectedTool == SketchTool.HIGHLIGHTER,
+                                        ),
+                                    )
+                                    activePoints = emptyList()
+                                }
+                            },
+                            onDragCancel = { activePoints = emptyList() },
+                        )
+                    },
+            ) {
+                drawSketchStrokes(strokes)
+                if (activePoints.isNotEmpty()) {
+                    drawSketchStroke(
+                        SketchStroke(
+                            points = activePoints,
+                            colorArgb = selectedColorArgb,
+                            strokeWidth = activeStrokeWidth,
+                            isHighlighter = selectedTool == SketchTool.HIGHLIGHTER,
+                        ),
+                    )
+                }
+            }
+
+            // Top bar: Cancel + [Undo | Clear] IosButtonGroup + Done
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .then(chromeModifier)
+                    .fillMaxWidth()
+                    .padding(top = statusTop + 10.dp, start = 16.dp, end = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IosPillButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(IosRowHeights.Medium),
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "Cancel",
+                        style = typography.headline.copy(color = colors.labelPrimary),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IosButtonGroup(
+                        height = IosRowHeights.Medium,
+                        contentDescription = "Sketch Actions",
+                    ) {
+                        IosButtonGroupItem(
+                            onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
+                            enabled = strokes.isNotEmpty(),
+                            modifier = Modifier.size(IosRowHeights.Small),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Undo,
+                                contentDescription = "Undo Stroke",
+                                colorFilter = ColorFilter.tint(
+                                    if (strokes.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                ),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                        IosButtonGroupSeparator()
+                        IosButtonGroupItem(
+                            onClick = { strokes.clear() },
+                            enabled = strokes.isNotEmpty(),
+                            modifier = Modifier.size(IosRowHeights.Small),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Trash,
+                                contentDescription = "Clear Sketch",
+                                colorFilter = ColorFilter.tint(
+                                    if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelTertiary,
+                                ),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    IosPillButton(
+                        onClick = { onSave(strokes.toList()) },
+                        modifier = Modifier.height(IosRowHeights.Medium),
+                        shape = IosShapes.Pill,
+                    ) {
+                        BasicText(
+                            text = "Done",
+                            style = typography.headline.copy(
+                                color = colors.accentGold,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                        )
+                    }
+                }
+            }
+
+            IosPlainPanel(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .then(chromeModifier)
+                    .padding(bottom = navBottom + 14.dp, start = 16.dp, end = 16.dp)
+                    .fillMaxWidth(),
+                shape = IosShapes.Sheet,
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val tools = SketchTool.entries
+                    IosSegmentedTabs(
+                        items = tools,
+                        selectedIndex = tools.indexOf(selectedTool),
+                        onSelect = { selectedTool = tools[it] },
+                        labelOf = { it.label },
+                    )
+
+                    if (selectedTool != SketchTool.ERASER) {
+                        IosRangeSlider(
+                            value = activeStrokeWidth,
+                            onValueChange = { updated ->
+                                if (selectedTool == SketchTool.HIGHLIGHTER) {
+                                    markerWidth = updated
+                                } else {
+                                    penWidth = updated
+                                }
+                            },
+                            valueRange = if (selectedTool == SketchTool.HIGHLIGHTER) 8f..28f else 2f..14f,
+                            step = 1f,
+                            label = if (selectedTool == SketchTool.HIGHLIGHTER) "Marker Width" else "Pen Size",
+                            valueLabel = "${activeStrokeWidth.roundToInt()} pt",
+                            activeColor = Color(selectedColorArgb),
+                            labelColor = colors.labelPrimary,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        palette.forEach { argb ->
+                            val selected = !customSelected && selectedColorArgb == argb &&
+                                selectedTool != SketchTool.ERASER
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 2.5.dp else 1.dp,
+                                        color = if (selected) colors.accentGold else colors.separator,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable {
+                                        selectedColorArgb = argb
+                                        customSelected = false
+                                        showColorPicker = false
+                                        if (selectedTool == SketchTool.ERASER) {
+                                            selectedTool = SketchTool.PEN
+                                        }
+                                    },
+                            )
+                        }
+
+                        // Rainbow ring = "more colors". Its center shows the current custom color.
+                        val customRingSelected = customSelected && selectedTool != SketchTool.ERASER
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Brush.sweepGradient(SketchHueStops))
+                                .border(
+                                    width = if (customRingSelected) 2.5.dp else 0.dp,
+                                    color = if (customRingSelected) colors.accentGold else Color.Transparent,
+                                    shape = CircleShape,
+                                )
+                                .clickable {
+                                    showColorPicker = !showColorPicker
+                                    customSelected = true
+                                    selectedColorArgb = customArgb
+                                    if (selectedTool == SketchTool.ERASER) {
+                                        selectedTool = SketchTool.PEN
+                                    }
+                                }
+                                .semantics { contentDescription = "More Colors" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(customArgb))
+                                    .border(1.dp, overlayBg, CircleShape),
+                            )
+                        }
+                    }
+
+                    val reducedMotion = NotesTheme.reducedMotion
+                    AnimatedVisibility(
+                        visible = showColorPicker && selectedTool != SketchTool.ERASER,
+                        enter = fadeIn(IosMotion.fastFade(reducedMotion)) +
+                            expandVertically(IosMotion.standardSpring(reducedMotion)),
+                        exit = fadeOut(IosMotion.fastExit(reducedMotion)) +
+                            shrinkVertically(IosMotion.fastExit(reducedMotion)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SketchSpectrumBar(
+                                brush = Brush.horizontalGradient(SketchHueStops),
+                                fraction = customHue / 360f,
+                                thumbColor = Color.hsv(customHue, 1f, 1f),
+                                ringColor = overlayBg,
+                                description = "Hue",
+                                onFractionChange = { f ->
+                                    customHue = (f * 360f).coerceIn(0f, 359.9f)
+                                    customSelected = true
+                                    selectedColorArgb = sketchCustomColor(customHue, customShade)
+                                },
+                            )
+                            val pure = Color.hsv(customHue, 1f, 1f)
+                            SketchSpectrumBar(
+                                brush = Brush.horizontalGradient(listOf(Color.Black, pure, Color.White)),
+                                fraction = customShade,
+                                thumbColor = Color(customArgb),
+                                ringColor = overlayBg,
+                                description = "Shade",
+                                onFractionChange = { f ->
+                                    customShade = f
+                                    customSelected = true
+                                    selectedColorArgb = sketchCustomColor(customHue, customShade)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+
+private val SketchHueStops = listOf(
+    Color.hsv(0f, 1f, 1f),
+    Color.hsv(60f, 1f, 1f),
+    Color.hsv(120f, 1f, 1f),
+    Color.hsv(180f, 1f, 1f),
+    Color.hsv(240f, 1f, 1f),
+    Color.hsv(300f, 1f, 1f),
+    Color.hsv(359.9f, 1f, 1f),
+)
+
+/** Shade 0..0.5 blends black into the pure hue, 0.5..1 blends the pure hue into white. */
+private fun sketchCustomColor(hue: Float, shade: Float): Long {
+    val pure = Color.hsv(hue.coerceIn(0f, 359.9f), 1f, 1f)
+    val s = shade.coerceIn(0f, 1f)
+    val color = if (s <= 0.5f) lerp(Color.Black, pure, s * 2f) else lerp(pure, Color.White, (s - 0.5f) * 2f)
+    return color.toArgb().toLong() and 0xFFFFFFFFL
+}
+
+/** Gradient track with a draggable thumb; reports the touched position as a 0..1 fraction. */
+@Composable
+private fun SketchSpectrumBar(
+    brush: Brush,
+    fraction: Float,
+    thumbColor: Color,
+    ringColor: Color,
+    description: String,
+    onFractionChange: (Float) -> Unit,
+) {
+    val latestOnChange by rememberUpdatedState(onFractionChange)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .semantics { contentDescription = description }
+            .pointerInput(Unit) {
+                fun report(x: Float) = latestOnChange((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f))
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    report(down.position.x)
+                    drag(down.id) { change ->
+                        change.consume()
+                        report(change.position.x)
+                    }
+                }
+            },
+    ) {
+        val trackHeight = 10.dp.toPx()
+        val thumbRadius = size.height / 2f - 1.dp.toPx()
+        val inset = thumbRadius
+        drawRoundRect(
+            brush = brush,
+            topLeft = Offset(inset, (size.height - trackHeight) / 2f),
+            size = Size(size.width - inset * 2f, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2f),
+        )
+        val cx = inset + (size.width - inset * 2f) * fraction.coerceIn(0f, 1f)
+        val center = Offset(cx, size.height / 2f)
+        drawCircle(color = Color.White, radius = thumbRadius, center = center)
+        drawCircle(color = thumbColor, radius = thumbRadius - 3.dp.toPx(), center = center)
+        drawCircle(
+            color = ringColor.copy(alpha = 0.35f),
+            radius = thumbRadius,
+            center = center,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
+}
+
+private fun eraseNear(strokes: MutableList<SketchStroke>, nx: Float, ny: Float) {
+    val hitRadius = 0.045f
+    strokes.removeAll { stroke ->
+        stroke.points.any { pt -> hypot(pt.x - nx, pt.y - ny) <= hitRadius }
+    }
+}
+
+private fun DrawScope.drawSketchStrokes(strokes: List<SketchStroke>) {
+    strokes.forEach { drawSketchStroke(it) }
+}
+
+private fun DrawScope.drawSketchStroke(stroke: SketchStroke) {
+    if (stroke.points.isEmpty()) return
+    val baseColor = Color(stroke.colorArgb)
+    val drawColor = if (stroke.isHighlighter) baseColor.copy(alpha = 0.36f) else baseColor
+    val widthPx = stroke.strokeWidth.dp.toPx()
+
+    if (stroke.points.size == 1) {
+        val pt = stroke.points.first()
+        drawCircle(
+            color = drawColor,
+            radius = widthPx / 2f,
+            center = Offset(pt.x * size.width, pt.y * size.height),
+        )
+        return
+    }
+
+    val path = Path()
+    val first = stroke.points.first()
+    path.moveTo(first.x * size.width, first.y * size.height)
+    for (i in 1 until stroke.points.size) {
+        val pt = stroke.points[i]
+        path.lineTo(pt.x * size.width, pt.y * size.height)
+    }
+    drawPath(
+        path = path,
+        color = drawColor,
+        style = Stroke(
+            width = widthPx,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        ),
+    )
+}

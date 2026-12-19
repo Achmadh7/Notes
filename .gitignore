@@ -1,0 +1,32 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+/release/
+
+# Local machine config
+local.properties
+
+# Release signing (rahasia, jangan di-commit)
+keystore.properties
+*.jks
+*.keystore
+
+# IDE
+.idea/
+.vscode/
+*.iml
+captures/
+
+# Extra build / secret guards
+*.apk
+*.aab
+*.p12
+*.pem
+*.log
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
