@@ -73,14 +73,6 @@ Windows helper scripts are also included: `build_debug.bat` and `build_release.b
 
 Unit tests cover note features, repository persistence, note locking, and the editor engine under `app/src/test/kotlin/com/notedpad/app/`.
 
-## Release Signing
-
-1. Copy `keystore.properties.example` to `keystore.properties`.
-2. Fill in your local keystore path, alias, and passwords (kept out of version control by `.gitignore`).
-3. Run `build_release.bat` or `.\gradlew.bat :app:assembleRelease`.
-
-Without `keystore.properties`, release builds fall back to the debug signing config.
-
 ## Credits
 
 - Backdrop blur and refraction: [AndroidLiquidGlass / `kyant0:backdrop`](https://github.com/Kyant0/AndroidLiquidGlass)
