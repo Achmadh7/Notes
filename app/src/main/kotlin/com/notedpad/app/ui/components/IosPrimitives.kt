@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -195,6 +196,11 @@ object IosMotion {
         // Critically damped (no bounce), matching Apple's default for non-momentum UI transitions.
         else spring(dampingRatio = 1.0f, stiffness = 360f)
 
+    /** Slightly elastic touch-response spring for liquid glass controls (Halus preset). */
+    fun <T> fluidPressSpring(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
+        if (reducedMotion) tween(durationMillis = 120)
+        else spring(dampingRatio = 0.78f, stiffness = 360f)
+
     fun overlayEnterSpec(
         tempo: IosGlassTempo = IosGlassTempo.Default,
         reducedMotion: Boolean = false,
@@ -218,7 +224,8 @@ object IosMotion {
     fun morphBoundsTransform(reducedMotion: Boolean = false): BoundsTransform =
         BoundsTransform { _, _ ->
             if (reducedMotion) tween(durationMillis = 120)
-            else spring(dampingRatio = 0.88f, stiffness = 380f)
+            // Critically damped (no bounce), aligned with standardSpring for calm card zoom-back.
+            else spring(dampingRatio = 1.0f, stiffness = 360f)
         }
 
     fun <T> fastExit(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
@@ -381,6 +388,8 @@ val LocalAppAnimatedVisibility = staticCompositionLocalOf<AnimatedVisibilityScop
 fun Modifier.iosSharedBounds(
     key: String,
     remeasure: Boolean = true,
+    scaleAlignment: Alignment = Alignment.Center,
+    overlayClipShape: Shape? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = LocalAppAnimatedVisibility.current,
 ): Modifier {
     if (NotesTheme.reducedMotion) return this
@@ -394,7 +403,15 @@ fun Modifier.iosSharedBounds(
             resizeMode = if (remeasure) {
                 SharedTransitionScope.ResizeMode.RemeasureToBounds
             } else {
-                SharedTransitionScope.ResizeMode.scaleToBounds()
+                SharedTransitionScope.ResizeMode.scaleToBounds(
+                    contentScale = ContentScale.FillWidth,
+                    alignment = scaleAlignment,
+                )
+            },
+            clipInOverlayDuringTransition = if (overlayClipShape != null) {
+                OverlayClip(overlayClipShape)
+            } else {
+                ParentClip
             },
         )
     }
@@ -414,8 +431,9 @@ fun Modifier.iosAboveSharedMorph(
     if (NotesTheme.reducedMotion) return this
     val sharedScope = LocalAppSharedTransition.current ?: return this
     val visScope = animatedVisibilityScope ?: return this
-    val enterFade = IosMotion.fastFade(false)
-    val exitFade = IosMotion.fastExit<Float>(false)
+    // Synced with morphBoundsTransform (critically damped 360f) so chrome fades with the card.
+    val enterFade = tween<Float>(durationMillis = 200, easing = IosMotion.EaseOut)
+    val exitFade = tween<Float>(durationMillis = 220, easing = IosMotion.EaseOut)
     return with(sharedScope) {
         with(visScope) {
             this@iosAboveSharedMorph
@@ -434,16 +452,19 @@ fun currentAppBackdrop(explicit: Backdrop? = null): Backdrop =
 
 enum class IosGlassMaterial { Clear, Tinted, Frosted }
 
-// Calibrated selectively toward PrismalAGSL glass optics while staying calm and transparent on #000000.
+// Halus preset: clearer optical refraction and calm Fresnel rim on pure OLED #000000.
 object IosGlassDefaults {
-    val ClearBlur: Dp = 4.5.dp
-    val TintedBlur: Dp = 4.dp
+    val ClearBlur: Dp = 2.5.dp
+    val TintedBlur: Dp = 2.5.dp
     val CardBlur: Dp = 3.dp
+    val MenuBlur: Dp = 5.5.dp
     val PaneBlur: Dp = 10.dp
-    const val ClearTintLight = 0.12f
-    const val ClearTintDark = 0.06f
+    const val ClearTintLight = 0.10f
+    const val ClearTintDark = 0.045f
     const val CardTintLight = 0.64f
     const val CardTintDark = 0.30f
+    const val MenuTintLight = 0.56f
+    const val MenuTintDark = 0.18f
     const val PaneTintLight = 0.66f
     const val PaneTintDark = 0.36f
     const val DialogScrimAlpha = 0.28f
@@ -462,8 +483,8 @@ private fun Modifier.kyantGlassSurface(
     density: Density,
     explicitAlpha: Float? = null,
     explicitBlurDp: Dp? = null,
-    refractionHeightDp: Dp = 12.dp,
-    refractionAmountDp: Dp = 24.dp,
+    refractionHeightDp: Dp = 16.dp,
+    refractionAmountDp: Dp = 32.dp,
     elevatedShadow: Boolean = false,
     chromatic: Boolean = true,
     exportedBackdrop: LayerBackdrop? = null,
@@ -501,25 +522,25 @@ private fun Modifier.kyantGlassSurface(
         else -> tintColor
     }
     val topSheenAlpha = when {
-        isClear && isDark -> 0.08f
-        isClear -> 0.18f
-        isFrosted && isDark -> 0.07f
-        isFrosted -> 0.16f
+        isClear && isDark -> 0.13f
+        isClear -> 0.20f
+        isFrosted && isDark -> 0.10f
+        isFrosted -> 0.18f
         else -> 0.16f
     }
     val bottomBounceAlpha = when {
-        isClear && isDark -> 0.03f
-        isClear -> 0.06f
-        isFrosted && isDark -> 0.02f
-        isFrosted -> 0.05f
+        isClear && isDark -> 0.06f
+        isClear -> 0.08f
+        isFrosted && isDark -> 0.04f
+        isFrosted -> 0.06f
         else -> 0.04f
     }
     // Whisper-thin directional hairline rim (no fat plastic halo on pure #000000).
     val rimTopAlpha = when {
-        isClear && isDark -> 0.36f
-        isClear -> 0.46f
-        isFrosted && isDark -> 0.26f
-        isFrosted -> 0.48f
+        isClear && isDark -> 0.42f
+        isClear -> 0.50f
+        isFrosted && isDark -> 0.36f
+        isFrosted -> 0.50f
         else -> 0.26f
     }
     // Diagonal rim: light catches the top-start and bottom-end edges, the sides in between stay faint.
@@ -527,7 +548,7 @@ private fun Modifier.kyantGlassSurface(
     val rimMidAlpha = rimTopAlpha * 0.12f
     // Clear glass on dark: a thin dark veil keeps glyphs legible over bright content (photos)
     // while keeping pure OLED black calm and transparent.
-    val darkVeilAlpha = if (isClear && isDark) 0.14f else 0f
+    val darkVeilAlpha = if (isClear && isDark) 0.08f else 0f
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -556,9 +577,9 @@ private fun Modifier.kyantGlassSurface(
         innerShadow = if (isClear || isFrosted) {
             {
                 InnerShadow(
-                    radius = 3.dp,
+                    radius = 2.5.dp,
                     color = Color.White,
-                    alpha = if (isDark) 0.14f else 0.22f,
+                    alpha = if (isDark) 0.20f else 0.26f,
                 )
             }
         } else {
@@ -681,10 +702,12 @@ fun IosPillButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val pressProgress by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
+        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
         label = "IosPillPressOptics",
     )
-    val pressScale = if (reducedMotion) 1f else 1f + 0.06f * pressProgress
+    val isCircle = shape == CircleShape
+    val pressScaleX = if (reducedMotion) 1f else 1f + (if (isCircle) 0.065f else 0.07f) * pressProgress
+    val pressScaleY = if (reducedMotion) 1f else 1f + (if (isCircle) 0.065f else 0.04f) * pressProgress
     val isTinted = material == IosGlassMaterial.Tinted
     val explicitAlpha = when {
         containerColor != null -> (containerColor.alpha + 0.05f * pressProgress).coerceAtMost(1f)
@@ -702,12 +725,12 @@ fun IosPillButton(
                 isDark = colors.isDark,
                 density = density,
                 explicitAlpha = explicitAlpha,
-                refractionHeightDp = 12.dp + 3.dp * pressProgress,
-                refractionAmountDp = 24.dp + 4.dp * pressProgress,
+                refractionHeightDp = 16.dp + 4.dp * pressProgress,
+                refractionAmountDp = 32.dp + 8.dp * pressProgress,
                 elevatedShadow = true,
                 layerBlock = {
-                    scaleX = pressScale
-                    scaleY = pressScale
+                    scaleX = pressScaleX
+                    scaleY = pressScaleY
                     alpha = if (enabled) 1f else 0.45f
                 },
             )
@@ -752,10 +775,11 @@ fun IosButtonGroup(
     val pressTracker = remember { ButtonGroupPressTracker { delta -> pressedItems = (pressedItems + delta).coerceAtLeast(0) } }
     val pressProgress by animateFloatAsState(
         targetValue = if (pressedItems > 0) 1f else 0f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
+        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
         label = "IosButtonGroupSwell",
     )
-    val swell = if (reducedMotion) 1f else 1f + 0.035f * pressProgress
+    val swellX = if (reducedMotion) 1f else 1f + 0.035f * pressProgress
+    val swellY = if (reducedMotion) 1f else 1f + 0.025f * pressProgress
     CompositionLocalProvider(LocalButtonGroupPress provides pressTracker) {
     Row(
         modifier = modifier
@@ -768,11 +792,11 @@ fun IosButtonGroup(
                 isDark = colors.isDark,
                 density = density,
                 explicitAlpha = tintColor?.alpha?.let { it + 0.04f * pressProgress },
-                refractionHeightDp = 11.dp + 2.dp * pressProgress,
-                refractionAmountDp = 22.dp + 4.dp * pressProgress,
+                refractionHeightDp = 14.dp + 3.dp * pressProgress,
+                refractionAmountDp = 28.dp + 6.dp * pressProgress,
                 layerBlock = {
-                    scaleX = swell
-                    scaleY = swell
+                    scaleX = swellX
+                    scaleY = swellY
                 },
             )
             .then(
@@ -818,9 +842,19 @@ fun IosButtonGroupItem(
         animationSpec = IosMotion.fastColorFade(reducedMotion),
         label = "IosButtonGroupItemBg",
     )
-    // No press highlight of its own: the item reports the press and the group's glass answers.
+    // Transient fluid glass lens: appears on press and fades smoothly on release.
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val pressLens by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
+        animationSpec = if (pressed && enabled) IosMotion.fluidPressSpring(reducedMotion)
+        else tween(durationMillis = if (reducedMotion) 90 else 200, easing = IosMotion.EaseOut),
+        label = "IosButtonGroupItemLens",
+    )
+    val lensFill = if (colors.isDark) Color.White.copy(alpha = 0.13f * pressLens)
+    else Color.Black.copy(alpha = 0.07f * pressLens)
+    val lensRim = Color.White.copy(alpha = (if (colors.isDark) 0.36f else 0.50f) * pressLens)
+    val lensScale = if (reducedMotion) 1f else 1f + 0.04f * pressLens
     val groupPress = LocalButtonGroupPress.current
     if (groupPress != null) {
         val reportPressed = pressed && enabled
@@ -831,9 +865,22 @@ fun IosButtonGroupItem(
     }
     Box(
         modifier = modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.40f }
+            .graphicsLayer {
+                alpha = if (enabled) 1f else 0.40f
+                scaleX = lensScale
+                scaleY = lensScale
+            }
             .clip(shape)
             .background(bgColor)
+            .then(
+                if (pressLens > 0.01f) {
+                    Modifier
+                        .background(lensFill, shape)
+                        .border(0.65.dp, lensRim, shape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -891,14 +938,20 @@ fun <T> IosSegmentedTabs(
     val animIndex = remember { Animatable(safeIndex.toFloat()) }
     LaunchedEffect(safeIndex, isDragging) {
         if (!isDragging) {
-            animIndex.animateTo(safeIndex.toFloat(), IosMotion.standardSpring(reducedMotion))
+            animIndex.animateTo(safeIndex.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
         }
     }
     val lensActive = isDragging || (!reducedMotion && animIndex.isRunning)
+    val stretchT = if (isDragging || reducedMotion) 0f else abs(safeIndex.toFloat() - animIndex.value).coerceIn(0f, 1f)
     val lensScale by animateFloatAsState(
-        targetValue = if (lensActive && !reducedMotion) 1.07f else 1f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
+        targetValue = if (lensActive && !reducedMotion) 1.06f else 1f,
+        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
         label = "IosSegmentedLensScale",
+    )
+    val lensScaleY by animateFloatAsState(
+        targetValue = if (lensActive && !reducedMotion) 1.03f else 1f,
+        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
+        label = "IosSegmentedLensScaleY",
     )
 
     val insetPx = with(density) { 3.dp.toPx() }
@@ -930,13 +983,13 @@ fun <T> IosSegmentedTabs(
                             onSelect(target)
                         }
                         scope.launch {
-                            animIndex.animateTo(target.toFloat(), IosMotion.standardSpring(reducedMotion))
+                            animIndex.animateTo(target.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
                         }
                     },
                     onDragCancel = {
                         isDragging = false
                         scope.launch {
-                            animIndex.animateTo(safeIndex.toFloat(), IosMotion.standardSpring(reducedMotion))
+                            animIndex.animateTo(safeIndex.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
                         }
                     },
                 )
@@ -965,18 +1018,18 @@ fun <T> IosSegmentedTabs(
                     isDark = colors.isDark,
                     density = density,
                     explicitAlpha = when {
-                        lensActive -> if (colors.isDark) 0.08f else 0.16f
-                        colors.isDark -> 0.16f
-                        else -> 0.88f
+                        lensActive -> if (colors.isDark) 0.06f else 0.14f
+                        colors.isDark -> 0.09f
+                        else -> 0.80f
                     },
-                    explicitBlurDp = if (lensActive) 0.dp else 1.dp,
-                    refractionHeightDp = if (lensActive) 9.dp else 7.dp,
-                    refractionAmountDp = if (lensActive) 18.dp else 14.dp,
-                    chromatic = lensActive,
+                    explicitBlurDp = 0.dp,
+                    refractionHeightDp = if (lensActive) 12.dp else 10.dp,
+                    refractionAmountDp = if (lensActive) 24.dp else 20.dp,
+                    chromatic = true,
                     elevatedShadow = false,
                     layerBlock = {
-                        scaleX = lensScale
-                        scaleY = lensScale
+                        scaleX = lensScale + 0.08f * stretchT
+                        scaleY = lensScaleY - 0.04f * stretchT
                     },
                 ),
         )
@@ -1862,9 +1915,9 @@ fun IosContextMenu(
             val clampedT = rawT.coerceIn(0f, 1f)
             val isCentered = mode == IosDropdownMode.Center || alignment == Alignment.Center
             val neckFillColor = if (colors.isDark) {
-                DarkFrostedPaneBase.copy(alpha = IosGlassDefaults.PaneTintDark)
+                DarkFrostedPaneBase.copy(alpha = IosGlassDefaults.MenuTintDark)
             } else {
-                Color.White.copy(alpha = IosGlassDefaults.PaneTintLight)
+                Color.White.copy(alpha = IosGlassDefaults.MenuTintLight)
             }
             BoxWithConstraints(
                 modifier = Modifier
@@ -1998,8 +2051,8 @@ fun IosContextMenu(
                         ),
                     shape = IosShapes.Menu,
                     material = IosGlassMaterial.Frosted,
-                    blurDp = IosGlassDefaults.PaneBlur,
-                    tintAlpha = if (colors.isDark) IosGlassDefaults.PaneTintDark else IosGlassDefaults.PaneTintLight,
+                    blurDp = IosGlassDefaults.MenuBlur,
+                    tintAlpha = if (colors.isDark) IosGlassDefaults.MenuTintDark else IosGlassDefaults.MenuTintLight,
                     backdrop = capturedBackdrop,
                     provideNestedGlass = true,
                 ) {
@@ -2033,8 +2086,8 @@ fun IosContextMenu(
             modifier = modifier.widthIn(min = 210.dp, max = 270.dp),
             shape = IosShapes.Menu,
             material = IosGlassMaterial.Frosted,
-            blurDp = IosGlassDefaults.PaneBlur,
-            tintAlpha = if (colors.isDark) IosGlassDefaults.PaneTintDark else IosGlassDefaults.PaneTintLight,
+            blurDp = IosGlassDefaults.MenuBlur,
+            tintAlpha = if (colors.isDark) IosGlassDefaults.MenuTintDark else IosGlassDefaults.MenuTintLight,
             backdrop = emptyBackdrop(),
             provideNestedGlass = true,
         ) {
@@ -2056,16 +2109,32 @@ fun IosMenuRow(
     trailing: (@Composable () -> Unit)? = null,
     label: @Composable () -> Unit,
 ) {
+    val colors = NotesTheme.colors
     val reducedMotion = NotesTheme.reducedMotion
     val revealProgress = LocalMenuRevealProgress.current
     val density = LocalDensity.current
     val staggerOffsetPx = with(density) { 6.dp.toPx() }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressT by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
+        animationSpec = if (pressed && enabled) IosMotion.fluidPressSpring(reducedMotion)
+        else tween(durationMillis = if (reducedMotion) 80 else 180, easing = IosMotion.EaseOut),
+        label = "IosMenuRowPress",
+    )
+    val pressHighlight = if (colors.isDark) Color.White.copy(alpha = 0.11f * pressT)
+    else Color.Black.copy(alpha = 0.06f * pressT)
+    val rowShape = remember { RoundedCornerShape(10.dp) }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
+            .padding(horizontal = 4.dp)
             .graphicsLayer {
                 val baseAlpha = if (enabled) 1f else 0.45f
+                val pressScale = if (reducedMotion) 1f else 1f - 0.02f * pressT
+                scaleX = pressScale
+                scaleY = pressScale
                 if (revealProgress != null && staggerIndex >= 0 && !reducedMotion) {
                     val t = revealProgress().coerceIn(0f, 1f)
                     val delay = (staggerIndex * 0.055f).coerceAtMost(0.32f)
@@ -2076,7 +2145,14 @@ fun IosMenuRow(
                     alpha = baseAlpha
                 }
             }
-            .clickable(enabled = enabled, onClick = onClick)
+            .clip(rowShape)
+            .background(pressHighlight, rowShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            )
             .then(
                 if (destructive) {
                     Modifier.semantics { role = Role.Button }
@@ -2084,7 +2160,7 @@ fun IosMenuRow(
                     Modifier
                 },
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -2410,12 +2486,12 @@ fun IosSearchBottomBar(
     }
 
     val searchTintAlpha = when {
-        colors.isDark && isSearchActive -> 0.10f
+        colors.isDark && isSearchActive -> 0.08f
         colors.isDark -> IosGlassDefaults.ClearTintDark
-        isSearchActive -> 0.18f
+        isSearchActive -> 0.16f
         else -> IosGlassDefaults.ClearTintLight
     }
-    val searchBlurDp = if (isSearchActive) 3.dp else IosGlassDefaults.ClearBlur
+    val searchBlurDp = if (isSearchActive) 2.dp else IosGlassDefaults.ClearBlur
 
     val dropletSizeDp = 40.dp
     val dropletGapDp = 6.dp
@@ -2428,7 +2504,7 @@ fun IosSearchBottomBar(
     } else {
         Color.White.copy(alpha = IosGlassDefaults.ClearTintLight + 0.08f)
     }
-    val bridgeRimColor = Color.White.copy(alpha = if (colors.isDark) 0.24f else 0.46f)
+    val bridgeRimColor = Color.White.copy(alpha = if (colors.isDark) 0.42f else 0.50f)
 
     Box(
         modifier = modifier
@@ -2464,7 +2540,13 @@ fun IosSearchBottomBar(
                 }
                 drawPath(
                     path = bridgePath,
-                    color = bridgeFillColor.copy(alpha = bridgeFillColor.alpha * meltT),
+                    brush = Brush.verticalGradient(
+                        0f to bridgeFillColor.copy(alpha = (bridgeFillColor.alpha + 0.08f) * meltT),
+                        0.5f to bridgeFillColor.copy(alpha = bridgeFillColor.alpha * meltT),
+                        1f to bridgeFillColor.copy(alpha = (bridgeFillColor.alpha + 0.03f) * meltT),
+                        startY = midY - neckHalfH,
+                        endY = midY + neckHalfH,
+                    ),
                 )
                 val topRim = Path().apply {
                     moveTo(leftX, midY - neckHalfH)
@@ -2524,8 +2606,8 @@ fun IosSearchBottomBar(
                         density = density,
                         explicitAlpha = searchTintAlpha,
                         explicitBlurDp = searchBlurDp,
-                        refractionHeightDp = 12.dp,
-                        refractionAmountDp = 24.dp,
+                        refractionHeightDp = 16.dp,
+                        refractionAmountDp = 32.dp,
                         elevatedShadow = true,
                     )
                     .padding(horizontal = 16.dp),

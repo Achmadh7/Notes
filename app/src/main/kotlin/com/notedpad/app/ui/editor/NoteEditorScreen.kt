@@ -318,10 +318,10 @@ fun NoteEditorScreen(
         drawContent()
     }
     CompositionLocalProvider(LocalAppBackdrop provides screenBackdrop) {
+    // No full-screen background here: the morphing editor surface carries editorPaper so the
+    // underlying list stays visible around the rounded card as it zooms back.
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.editorPaper),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val sketchReducedMotion = NotesTheme.reducedMotion
         AnimatedContent(
@@ -372,7 +372,12 @@ fun NoteEditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .iosSharedBounds("note_card_${note.id}")
+                .iosSharedBounds(
+                    key = "note_card_${note.id}",
+                    remeasure = false,
+                    scaleAlignment = Alignment.TopCenter,
+                    overlayClipShape = IosShapes.Card,
+                )
                 .background(colors.editorPaper)
                 .layerBackdrop(screenBackdrop),
         ) {
@@ -590,6 +595,8 @@ fun NoteEditorScreen(
         ) {
             IosPillButton(
                 onClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
                     viewModel.flushSave()
                     onBack()
                 },
@@ -938,6 +945,8 @@ fun NoteEditorScreen(
                                         actionLabel = "Undo",
                                         onAction = { viewModel.restoreNote() },
                                     )
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
                                     onBack()
                                 },
                                 destructive = true,

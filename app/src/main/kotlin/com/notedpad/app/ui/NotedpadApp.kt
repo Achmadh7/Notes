@@ -70,7 +70,7 @@ fun NotedpadApp(
     val navController = rememberNavController()
     val reducedMotion = NotesTheme.reducedMotion
     val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = IosMotion.EaseOut)
-    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 140, easing = IosMotion.EaseOut)
+    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 220, easing = IosMotion.EaseOut)
     val pushSlide = IosMotion.standardSpring<IntOffset>(reducedMotion)
     val pushDim = tween<Float>(durationMillis = 320, easing = IosMotion.EaseOut)
     val overlayController = remember { IosOverlayController() }
