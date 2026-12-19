@@ -2,131 +2,88 @@
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Android](https://img.shields.io/badge/Android-minSdk%2026%20%7C%20targetSdk%2037-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
-[![Backdrop](https://img.shields.io/badge/kyant0%3Abackdrop-2.0.1-111111)](https://github.com/Kyant0/AndroidLiquidGlass)
+[![Android](https://img.shields.io/badge/Android-API%2026--37-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 
-A native Android note-taking application inspired by Apple Notes, built with **Kotlin**, **Jetpack Compose**, and a calibrated **Liquid Glass** interface featuring real-time backdrop refraction, SDF ambient specular highlights, subtle device-tilt lighting, and critically damped iOS-style motion physics.
+Android note-taking app written in Kotlin and Jetpack Compose, modeled after Apple Notes with translucent Liquid Glass controls and spring-based motion.
 
----
+## Features
 
-## Key Features
+- Nested folders, rule-based smart folders (tags, pinned, locked, checklists, attachments), and a tag browser.
+- Block-based note editor with checklists, tables, photo attachments, inline sketches, paper styles (`Blank`, `Lines`, `Grid`), in-note search, and undo/redo.
+- Passcode and biometric note lock (`USE_BIOMETRIC`). Locked notes re-lock when the app goes to the background.
+- Recently Deleted keeps removed notes for 30 days, with a slide-to-confirm empty trash bar and undo toasts.
+- Search with filter droplets (`All`, `Pinned`, `Checklists`) that appear when the search field is empty and collapse while typing.
+- List and gallery layouts with sorting by date edited, date created, or title.
+- Light, OLED dark (`#000000`), and system reduced-motion support.
 
-- **Folders & Smart Folders** — Organize notes into nested folders, dynamic rule-based smart folders (tags, pinned, locked, checklists, attachments), and tag browsing chips.
-- **Rich Block Editor** — Compose notes with checklists, tables, photo attachments, inline sketches with a dedicated drawing overlay, paper styles (`Blank`, `Lines`, `Grid`), inline find, and full **Undo / Redo** history.
-- **Note Lock** — Protect sensitive notes with a passcode and biometric authentication (`USE_BIOMETRIC`). Sessions automatically re-lock when the app moves to the background.
-- **Recently Deleted** — Soft-deleted notes remain recoverable for 30 days with a **Slide to Empty Trash** confirmation control and compact undo toasts.
-- **Instant Search with Layer Droplets** — Filter across `All`, `Pinned`, and `Checklists` via animated layer droplets that bud from the search pill when idle and melt back as you type, plus tap-outside and back-gesture dismissal.
-- **List & Gallery Views** — Switch seamlessly between compact grouped lists and visual gallery cards with multiple sort orders (`Date Edited`, `Date Created`, `Title`).
-- **Liquid Glass UI & Motion** — Real-time refracting pills and menus, neck-morphing dropdowns, scroll-edge fade masks, compact top HUD toast notifications, rubber-band button pull with proximity meniscus bridging, and critically damped spring transitions.
-- **Light, Dark & Reduced Motion Support** — Tuned for pure OLED dark (`#000000`) and light surfaces with clean fallbacks when system animations are reduced or on Android versions below API 33.
+## Stack
 
----
-
-## Tech Stack
-
-| Layer | Technology / Version |
+| Layer | Choice |
 | --- | --- |
 | Language | Kotlin `2.5.0` (JVM 17) |
-| UI Toolkit | Jetpack Compose (BOM `2026.12.00`) |
-| Android Build | AGP `9.5.3`, `compileSdk 37.1`, `minSdk 26`, `targetSdk 37` |
-| Glass Engine | `io.github.kyant0:backdrop:2.0.1` + API 33+ AGSL specular rim |
-| Architecture | Single-module MVVM (`ViewModel` + `StateFlow` + `Navigation Compose 2.9.5`) |
-| Storage | Local SQLite (`SqliteNotesStorage`) + `kotlinx.serialization-json 1.11.0` |
-| Async | `kotlinx.coroutines-android 1.10.2` |
-| Testing | JUnit `4.13.2`, `kotlinx-coroutines-test 1.10.2` |
+| UI | Jetpack Compose (BOM `2026.12.00`) |
+| Android | AGP `9.5.3`, `compileSdk 37.1`, `minSdk 26`, `targetSdk 37` |
+| Glass & Motion | `io.github.kyant0:backdrop:2.0.1`, AGSL rim shader (API 33+) |
+| Architecture | Single-module MVVM (`ViewModel`, `StateFlow`, Navigation Compose `2.9.5`) |
+| Storage | Local SQLite, `kotlinx.serialization-json 1.11.0` |
+| Tests | JUnit `4.13.2`, `kotlinx-coroutines-test 1.10.2` |
 
----
-
-## Project Structure
+## Structure
 
 ```text
 app/src/main/kotlin/com/notedpad/app/
 ├── MainActivity.kt
 ├── data/
-│   ├── local/          # SQLite persistence layer
-│   ├── model/          # Notes, folders, rich blocks, smart-folder rules
-│   ├── repository/     # NotesRepository & SearchFilter
-│   └── security/       # NoteLockManager & passcode store
+│   ├── local/        # SQLite database
+│   ├── model/        # Notes, folders, blocks, smart-folder rules
+│   ├── repository/   # NotesRepository and search filters
+│   └── security/     # NoteLockManager and passcode storage
 └── ui/
-    ├── NotedpadApp.kt  # Root Navigation, tilt-light provider, & toast host
-    ├── components/     # Liquid Glass primitives, AGSL specular rim, launch transition, dialogs
-    ├── editor/         # Rich block editor, formatting sheet, sketch overlay, find bar
-    ├── folders/        # Folders list, smart-folder creator, tag browser
-    ├── lock/           # Biometric & PIN unlock UI
-    ├── notes/          # Notes list/gallery, selection batch actions, trash flow
-    └── theme/          # Colors, typography, and custom vector icons
+    ├── NotedpadApp.kt
+    ├── components/   # Glass primitives, specular rim, launch transition, dialogs
+    ├── editor/       # Editor screen, formatting sheet, sketch overlay, find bar
+    ├── folders/      # Folders screen, smart-folder dialog, tag browser
+    ├── lock/         # PIN and biometric unlock sheets
+    ├── notes/        # Notes list/gallery, batch selection, trash
+    └── theme/        # Theme colors, typography, vector icons
 ```
 
----
+## Glass Rendering & Compatibility
 
-## Liquid Glass & Motion Highlights
+Floating controls use `kyant0:backdrop:2.0.1` for blur and refraction on Android 12+ (API 31+). On Android 13+ (API 33+), an AGSL rim shader shifts the specular highlight subtly as you tilt the device, pausing automatically when the app stops or reduced motion is enabled. Older versions fall back to a static gradient rim and higher surface opacity.
 
-- **Single backdrop engine (`kyant0:backdrop:2.0.1`):** All floating controls share one lightweight rendering pipeline while keeping `minSdk = 26`. (Upgrading to `2.0.2` currently requires `compileSdk 37.2`, which is not yet targeted here.)
-- **API 33+ AGSL Specular Rim (`GlassSpecular.kt`):** Smooth SDF gradient dot-product lighting (`0.65.dp` stroke) driven by a single hoisted, lifecycle-aware `TYPE_GAME_ROTATION_VECTOR` tilt sensor (`SENSOR_DELAY_UI`, quantized to avoid unnecessary redraws). Automatically falls back to a diagonal `Brush.linearGradient` on API 26–32 and pauses when the app stops or reduced motion is enabled.
-- **Critically Damped Springs:** Non-momentum UI transitions use `spring(dampingRatio = 1.0f, stiffness = 360f)` matching Apple's default no-overshoot feel, while momentum interactions (button pull, anchored menu settle) preserve gentle tactile bounce.
-- **Cold-Launch Transition (`IosLaunchTransition.kt`):** Expands the initial screen cleanly out of a rounded card (`0.86× → 1.0×`, `36.dp → 0.dp`) with no blocking splash delay.
+## Build & Test
 
-### Acknowledgements
+Requires **JDK 17** and **Android SDK 37.1**.
 
-- Backdrop blur and lens refraction powered by [AndroidLiquidGlass / `kyant0:backdrop`](https://github.com/Kyant0/AndroidLiquidGlass).
-- SDF ambient specular shader math adapted (MIT) from [styropyr0/PrismalAGSL](https://github.com/styropyr0/PrismalAGSL).
-- Lifecycle-aware device-tilt light concept adapted (Apache-2.0) from [suqi8/coui](https://github.com/suqi8/coui).
-- Interaction and component mechanics inspired by Apple iOS Liquid Glass (WWDC25) and [liquidglass.onemorethink.dev](https://liquidglass.onemorethink.dev).
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- **JDK 17** (Android Studio's bundled JBR works out of the box)
-- **Android SDK** with `compileSdk 37.1` installed
-- Android device or emulator running **Android 8.0 (API 26)** or newer *(API 31+ recommended for `RenderEffect` blur; API 33+ for AGSL specular rim)*
-
-### Build & Run
-
-```powershell
-# Clone the repository
+```bash
 git clone https://github.com/Achmadh7/Notes.git
 cd Notes
 
-# Build debug APK
-.\gradlew.bat :app:assembleDebug
+# Linux / macOS
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
 
-# Run unit tests
+# Windows (PowerShell)
+.\gradlew.bat :app:assembleDebug
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-On Windows, convenience scripts are also included:
-- `build_debug.bat` — builds the debug APK
-- `build_release.bat` — builds release artifacts (`APK` / `AAB`)
+Windows helper scripts are also included: `build_debug.bat` and `build_release.bat`.
 
----
+Unit tests cover note features, repository persistence, note locking, and the editor engine under `app/src/test/kotlin/com/notedpad/app/`.
 
-## Testing
-
-Unit tests live under `app/src/test/kotlin/com/notedpad/app/`:
-
-- `data/model/NoteFeaturesEngineTest.kt`
-- `data/repository/NotesRepositoryTest.kt`
-- `data/security/NoteLockManagerTest.kt`
-- `ui/editor/NoteEditorEngineTest.kt`
-
-Run all unit tests with:
-
-```powershell
-.\gradlew.bat :app:testDebugUnitTest --console=plain
-```
-
----
-
-## Release Signing & Security Notes
-
-Never commit signing keys, passwords, or machine-specific configuration files. The `.gitignore` excludes `release.jks`, `keystore.properties`, `local.properties`, `release/`, `.vscode/`, build outputs, and common secret patterns.
-
-To sign a release build locally:
+## Release Signing
 
 1. Copy `keystore.properties.example` to `keystore.properties`.
-2. Fill in your local keystore path, alias, and passwords.
+2. Fill in your local keystore path, alias, and passwords (kept out of version control by `.gitignore`).
 3. Run `build_release.bat` or `.\gradlew.bat :app:assembleRelease`.
-   *(If `keystore.properties` is absent, release builds automatically fall back to the debug signing config.)*
+
+Without `keystore.properties`, release builds fall back to the debug signing config.
+
+## Credits
+
+- Backdrop blur and refraction: [AndroidLiquidGlass / `kyant0:backdrop`](https://github.com/Kyant0/AndroidLiquidGlass)
+- SDF ambient specular shader math adapted (MIT) from [styropyr0/PrismalAGSL](https://github.com/styropyr0/PrismalAGSL)
+- Device-tilt light listener adapted (Apache-2.0) from [suqi8/coui](https://github.com/suqi8/coui)
+- Interaction patterns referenced from Apple Liquid Glass (WWDC25) and [liquidglass.onemorethink.dev](https://liquidglass.onemorethink.dev)
