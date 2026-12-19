@@ -919,6 +919,92 @@ object NotesIcons {
         }
     }
 
+    val Mic: ImageVector by lazy {
+        vector("Mic") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 6f)
+                curveTo(9f, 4.34f, 10.34f, 3f, 12f, 3f)
+                curveTo(13.66f, 3f, 15f, 4.34f, 15f, 6f)
+                lineTo(15f, 12f)
+                curveTo(15f, 13.66f, 13.66f, 15f, 12f, 15f)
+                curveTo(10.34f, 15f, 9f, 13.66f, 9f, 12f)
+                close()
+                moveTo(5.5f, 11.5f)
+                curveTo(5.5f, 15.09f, 8.41f, 18f, 12f, 18f)
+                curveTo(15.59f, 18f, 18.5f, 15.09f, 18.5f, 11.5f)
+                moveTo(12f, 18f)
+                lineTo(12f, 21f)
+                moveTo(9f, 21f)
+                lineTo(15f, 21f)
+            }
+        }
+    }
+
+    val Camera: ImageVector by lazy {
+        vector("Camera") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 8f)
+                lineTo(7.2f, 8f)
+                lineTo(8.8f, 5.5f)
+                lineTo(15.2f, 5.5f)
+                lineTo(16.8f, 8f)
+                lineTo(20f, 8f)
+                curveTo(21.1f, 8f, 22f, 8.9f, 22f, 10f)
+                lineTo(22f, 18f)
+                curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+                lineTo(4f, 20f)
+                curveTo(2.9f, 20f, 2f, 19.1f, 2f, 18f)
+                lineTo(2f, 10f)
+                curveTo(2f, 8.9f, 2.9f, 8f, 4f, 8f)
+                close()
+                moveTo(12f, 10.5f)
+                curveTo(13.93f, 10.5f, 15.5f, 12.07f, 15.5f, 14f)
+                curveTo(15.5f, 15.93f, 13.93f, 17.5f, 12f, 17.5f)
+                curveTo(10.07f, 17.5f, 8.5f, 15.93f, 8.5f, 14f)
+                curveTo(8.5f, 12.07f, 10.07f, 10.5f, 12f, 10.5f)
+                close()
+            }
+        }
+    }
+
+    val Play: ImageVector by lazy {
+        vector("Play") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(7f, 5f)
+                lineTo(19f, 12f)
+                lineTo(7f, 19f)
+                close()
+            }
+        }
+    }
+
+    val Pause: ImageVector by lazy {
+        vector("Pause") {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6.5f, 5f)
+                lineTo(10.2f, 5f)
+                lineTo(10.2f, 19f)
+                lineTo(6.5f, 19f)
+                close()
+                moveTo(13.8f, 5f)
+                lineTo(17.5f, 5f)
+                lineTo(17.5f, 19f)
+                lineTo(13.8f, 19f)
+                close()
+            }
+        }
+    }
+
     val Search: ImageVector
         get() = MagnifyingGlass
 

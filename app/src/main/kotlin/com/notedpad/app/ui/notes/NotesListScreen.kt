@@ -1533,6 +1533,7 @@ private fun NoteGalleryCard(
                             is NoteBlock.TableBlock -> "Table (${block.rows.size}×${block.rows.firstOrNull()?.size ?: 0})"
                             is NoteBlock.ImageBlock -> block.caption.ifBlank { "Photo" }
                             is NoteBlock.SketchBlock -> if (block.strokes.isNotEmpty()) "Sketch" else null
+                            is NoteBlock.AudioBlock -> block.label.ifBlank { "Voice Memo" }
                         }
                         if (line != null) {
                             BasicText(

@@ -413,7 +413,64 @@ class NoteEditorEngine(initialNote: Note) {
         currentNote = currentNote.copy(blocks = mutable)
     }
 
-    // --- Image & Sketch Attachments ---
+    /** Converts a TableBlock into plain TextBlocks joined with ` | ` (undoable). */
+    fun convertTableToText(blockId: String): String? {
+        val index = currentNote.blocks.indexOfFirst { it.id == blockId }
+        if (index == -1) return null
+        val table = currentNote.blocks[index] as? NoteBlock.TableBlock ?: return null
+        pushUndoSnapshot()
+        val lines = table.rows.map { row ->
+            row.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" | ")
+        }.filter { it.isNotEmpty() }
+        val newBlocks = if (lines.isEmpty()) {
+            listOf(NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""))
+        } else {
+            lines.map { NoteBlock.TextBlock(style = BlockStyle.BODY, text = it) }
+        }
+        val mutable = currentNote.blocks.toMutableList()
+        mutable.removeAt(index)
+        mutable.addAll(index, newBlocks)
+        currentNote = currentNote.copy(blocks = mutable)
+        return newBlocks.first().id
+    }
+
+    /** Converts a `|` or tab-delimited TextBlock into a TableBlock (undoable). */
+    fun convertTextBlockToTable(blockId: String): String? {
+        val index = currentNote.blocks.indexOfFirst { it.id == blockId }
+        if (index == -1) return null
+        val textBlock = currentNote.blocks[index] as? NoteBlock.TextBlock ?: return null
+        val raw = textBlock.text.trim()
+        val sep = when {
+            raw.contains('|') -> '|'
+            raw.contains('\t') -> '\t'
+            else -> return null
+        }
+        val cells = raw.split(sep).map { it.trim() }.take(MAX_TABLE_COLS)
+        if (cells.size < 2) return null
+        pushUndoSnapshot()
+        val table = NoteBlock.TableBlock(
+            rows = listOf(cells, List(cells.size) { "" }),
+        )
+        val mutable = currentNote.blocks.toMutableList()
+        mutable[index] = table
+        currentNote = currentNote.copy(blocks = mutable)
+        return table.id
+    }
+
+    // --- Image, Audio & Sketch Attachments ---
+
+    fun insertAudio(afterBlockId: String?, filePath: String, durationMs: Long, label: String = "Voice Memo"): String {
+        val insertIndex = resolveInsertAfterIndex(afterBlockId)
+        pushUndoSnapshot()
+        val audioBlock = NoteBlock.AudioBlock(filePath = filePath, durationMs = durationMs, label = label)
+        val mutable = currentNote.blocks.toMutableList()
+        mutable.add(insertIndex, audioBlock)
+        if (insertIndex == mutable.lastIndex) {
+            mutable.add(NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""))
+        }
+        currentNote = currentNote.copy(blocks = mutable)
+        return audioBlock.id
+    }
 
     fun insertImage(afterBlockId: String?, filePath: String): String {
         val insertIndex = resolveInsertAfterIndex(afterBlockId)
@@ -521,7 +578,7 @@ class NoteEditorEngine(initialNote: Note) {
     private fun isListBlock(block: NoteBlock): Boolean = when (block) {
         is NoteBlock.ChecklistBlock -> true
         is NoteBlock.TextBlock -> block.style == BlockStyle.BULLET || block.style == BlockStyle.NUMBERED
-        is NoteBlock.TableBlock, is NoteBlock.ImageBlock, is NoteBlock.SketchBlock -> false
+        is NoteBlock.TableBlock, is NoteBlock.ImageBlock, is NoteBlock.SketchBlock, is NoteBlock.AudioBlock -> false
     }
 
     companion object {
@@ -688,7 +745,30 @@ class NoteEditorViewModel(
         flushSave()
     }
 
-    // --- Image & Sketch actions ---
+    fun convertTableToText(blockId: String) {
+        val eng = engine ?: return
+        val nextFocus = eng.convertTableToText(blockId)
+        refreshUiState(overrideFocusId = nextFocus)
+        flushSave()
+    }
+
+    fun convertTextBlockToTable(blockId: String) {
+        val eng = engine ?: return
+        val tableId = eng.convertTextBlockToTable(blockId)
+        if (tableId != null) {
+            refreshUiState(overrideFocusId = tableId)
+            flushSave()
+        }
+    }
+
+    // --- Image, Audio & Sketch actions ---
+
+    fun insertAudio(filePath: String, durationMs: Long, label: String = "Voice Memo") {
+        val eng = engine ?: return
+        val audioId = eng.insertAudio(_uiState.value.focusedBlockId, filePath, durationMs, label)
+        refreshUiState(overrideFocusId = audioId)
+        flushSave()
+    }
 
     fun insertImage(filePath: String) {
         val eng = engine ?: return

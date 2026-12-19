@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_notes"
+        android:shortcutShortLabel="@string/shortcut_new_note_short"
+        android:shortcutLongLabel="@string/shortcut_new_note_long">
+        <intent
+            android:action="com.notedpad.app.action.NEW_NOTE"
+            android:targetPackage="com.notedpad.app"
+            android:targetClass="com.notedpad.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search_notes"
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_notes"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="com.notedpad.app.action.SEARCH"
+            android:targetPackage="com.notedpad.app"
+            android:targetClass="com.notedpad.app.MainActivity" />
+    </shortcut>
+</shortcuts>

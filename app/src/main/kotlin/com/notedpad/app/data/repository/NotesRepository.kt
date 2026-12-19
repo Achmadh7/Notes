@@ -160,16 +160,18 @@ class NotesRepository(
         _notes.value = storage.loadNotes()
     }
 
-    fun createNote(folderId: String): Note {
+    fun createNoteWithBlocks(folderId: String = "", blocks: List<NoteBlock>): Note {
         val resolvedFolderId = resolveWritableFolderId(folderId)
         val now = clock()
         val note = Note(
             id = "note_${UUID.randomUUID()}",
             folderId = resolvedFolderId,
-            blocks = listOf(
-                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = ""),
-                NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
-            ),
+            blocks = blocks.ifEmpty {
+                listOf(
+                    NoteBlock.TextBlock(style = BlockStyle.TITLE, text = ""),
+                    NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
+                )
+            },
             isPinned = false,
             createdAt = now,
             updatedAt = now,
@@ -179,6 +181,8 @@ class NotesRepository(
         _notes.value = storage.loadNotes()
         return note
     }
+
+    fun createNote(folderId: String): Note = createNoteWithBlocks(folderId = folderId, blocks = emptyList())
 
     fun saveNote(note: Note) {
         if (note.isEffectivelyEmpty() && note.deletedAt == null) {
@@ -233,6 +237,7 @@ class NotesRepository(
                     is NoteBlock.TableBlock -> block.copy(id = UUID.randomUUID().toString())
                     is NoteBlock.ImageBlock -> block.copy(id = UUID.randomUUID().toString())
                     is NoteBlock.SketchBlock -> block.copy(id = UUID.randomUUID().toString())
+                    is NoteBlock.AudioBlock -> block.copy(id = UUID.randomUUID().toString())
                 }
             },
         )

@@ -83,4 +83,73 @@ class NoteEditorEngineTest {
         val orderedIds = engine.currentNote.blocks.map { it.id }
         assertEquals(listOf("t1", "c2", "c3", "c1"), orderedIds)
     }
+
+    @Test
+    fun `table converts to text blocks and back with undo support`() {
+        val note = Note(
+            folderId = "f",
+            blocks = listOf(
+                NoteBlock.TextBlock(id = "t1", style = BlockStyle.TITLE, text = "Budget"),
+                NoteBlock.TableBlock(
+                    id = "tb1",
+                    rows = listOf(
+                        listOf("Item", "Cost"),
+                        listOf("Coffee", "25k"),
+                    ),
+                ),
+            ),
+        )
+        val engine = NoteEditorEngine(note)
+
+        val firstTextId = engine.convertTableToText("tb1")
+        assertEquals(3, engine.currentNote.blocks.size)
+        assertEquals("Item | Cost", engine.currentNote.blocks[1].text)
+        assertEquals("Coffee | 25k", engine.currentNote.blocks[2].text)
+
+        val tableId = engine.convertTextBlockToTable(firstTextId!!)
+        val converted = engine.currentNote.blocks[1] as NoteBlock.TableBlock
+        assertEquals(tableId, converted.id)
+        assertEquals(listOf("Item", "Cost"), converted.rows.first())
+
+        assertTrue(engine.undo())
+        assertEquals("Item | Cost", engine.currentNote.blocks[1].text)
+    }
+
+    @Test
+    fun `audio block updates metadata and markdown export`() {
+        val note = Note(
+            folderId = "f",
+            blocks = listOf(
+                NoteBlock.TextBlock(id = "t1", style = BlockStyle.TITLE, text = ""),
+                NoteBlock.AudioBlock(id = "a1", filePath = "/tmp/memo.m4a", durationMs = 65_000L),
+            ),
+        )
+        assertFalse(note.isEffectivelyEmpty())
+        assertTrue(note.hasAttachment())
+        assertEquals("Voice Memo", note.displayTitle())
+        assertEquals("_[Voice Memo]_", note.toMarkdown())
+        assertEquals("1:05", NoteAudioStorage.formatDuration(65_000L))
+    }
+
+    @Test
+    fun `sketch line snap straightens flat strokes and keeps curves`() {
+        val straightish = listOf(
+            com.notedpad.app.data.model.SketchPoint(0.1f, 0.2f),
+            com.notedpad.app.data.model.SketchPoint(0.3f, 0.205f),
+            com.notedpad.app.data.model.SketchPoint(0.5f, 0.198f),
+            com.notedpad.app.data.model.SketchPoint(0.7f, 0.2f),
+        )
+        val snapped = snapToLineIfStraight(straightish)
+        assertEquals(2, snapped.size)
+        assertEquals(0.1f, snapped.first().x)
+        assertEquals(0.7f, snapped.last().x)
+
+        val curved = listOf(
+            com.notedpad.app.data.model.SketchPoint(0.1f, 0.2f),
+            com.notedpad.app.data.model.SketchPoint(0.3f, 0.5f),
+            com.notedpad.app.data.model.SketchPoint(0.5f, 0.2f),
+            com.notedpad.app.data.model.SketchPoint(0.7f, 0.5f),
+        )
+        assertEquals(4, snapToLineIfStraight(curved).size)
+    }
 }

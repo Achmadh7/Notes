@@ -396,24 +396,32 @@ fun Modifier.iosSharedBounds(
     val sharedScope = LocalAppSharedTransition.current ?: return this
     val visScope = animatedVisibilityScope ?: return this
     return with(sharedScope) {
-        this@iosSharedBounds.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = key),
-            animatedVisibilityScope = visScope,
-            boundsTransform = IosMotion.morphBoundsTransform(false),
-            resizeMode = if (remeasure) {
-                SharedTransitionScope.ResizeMode.RemeasureToBounds
-            } else {
-                SharedTransitionScope.ResizeMode.scaleToBounds(
-                    contentScale = ContentScale.FillWidth,
-                    alignment = scaleAlignment,
-                )
-            },
-            clipInOverlayDuringTransition = if (overlayClipShape != null) {
-                OverlayClip(overlayClipShape)
-            } else {
-                ParentClip
-            },
-        )
+        val state = rememberSharedContentState(key = key)
+        val boundsTransform = IosMotion.morphBoundsTransform(false)
+        val resizeMode = if (remeasure) {
+            SharedTransitionScope.ResizeMode.RemeasureToBounds
+        } else {
+            SharedTransitionScope.ResizeMode.scaleToBounds(
+                contentScale = ContentScale.FillWidth,
+                alignment = scaleAlignment,
+            )
+        }
+        if (overlayClipShape != null) {
+            this@iosSharedBounds.sharedBounds(
+                sharedContentState = state,
+                animatedVisibilityScope = visScope,
+                boundsTransform = boundsTransform,
+                resizeMode = resizeMode,
+                clipInOverlayDuringTransition = OverlayClip(overlayClipShape),
+            )
+        } else {
+            this@iosSharedBounds.sharedBounds(
+                sharedContentState = state,
+                animatedVisibilityScope = visScope,
+                boundsTransform = boundsTransform,
+                resizeMode = resizeMode,
+            )
+        }
     }
 }
 

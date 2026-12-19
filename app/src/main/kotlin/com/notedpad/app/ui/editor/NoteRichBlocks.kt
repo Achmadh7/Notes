@@ -3,7 +3,24 @@ package com.notedpad.app.ui.editor
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
+import androidx.core.content.FileProvider
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
+import java.util.Locale
+import kotlin.math.abs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -113,7 +130,11 @@ object NoteMediaStorage {
     private const val MEDIA_DIR = "note_media"
     private const val MAX_DIMENSION = 1440
 
-    suspend fun copyImageToInternalStorage(context: Context, uri: Uri): String? =
+    suspend fun copyImageToInternalStorage(
+        context: Context,
+        uri: Uri,
+        enhanceDocument: Boolean = false,
+    ): String? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val mediaDir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
@@ -123,9 +144,12 @@ object NoteMediaStorage {
                 }
                 val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, MAX_DIMENSION)
                 val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                val bitmap = context.contentResolver.openInputStream(uri)?.use { input ->
+                val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
                     BitmapFactory.decodeStream(input, null, decodeOpts)
                 } ?: return@runCatching null
+
+                val bitmap = if (enhanceDocument) enhanceDocumentContrast(decoded) else decoded
+                if (bitmap !== decoded) decoded.recycle()
 
                 val destFile = File(mediaDir, "${UUID.randomUUID()}.jpg")
                 FileOutputStream(destFile).use { out ->
@@ -135,6 +159,37 @@ object NoteMediaStorage {
                 destFile.absolutePath
             }.getOrNull()
         }
+
+    fun createCameraScanUri(context: Context): Uri {
+        val dir = File(context.cacheDir, "camera_scans").apply { mkdirs() }
+        val file = File(dir, "scan_${UUID.randomUUID()}.jpg")
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    private fun enhanceDocumentContrast(src: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val canvas = AndroidCanvas(out)
+        val contrast = 1.28f
+        val offset = (-0.5f * contrast + 0.5f) * 255f + 12f
+        val matrix = ColorMatrix().apply {
+            setSaturation(0.28f)
+            postConcat(
+                ColorMatrix(
+                    floatArrayOf(
+                        contrast, 0f, 0f, 0f, offset,
+                        0f, contrast, 0f, 0f, offset,
+                        0f, 0f, contrast, 0f, offset,
+                        0f, 0f, 0f, 1f, 0f,
+                    ),
+                ),
+            )
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(matrix)
+        }
+        canvas.drawBitmap(src, 0f, 0f, paint)
+        return out
+    }
 
     suspend fun loadDownsampledBitmap(filePath: String, maxDim: Int = MAX_DIMENSION): ImageBitmap? =
         withContext(Dispatchers.IO) {
@@ -178,6 +233,7 @@ fun InlineTableBlockView(
     onRemoveRow: () -> Unit,
     onAddColumn: () -> Unit,
     onRemoveColumn: () -> Unit,
+    onConvertToText: () -> Unit,
     onDeleteTable: () -> Unit,
 ) {
     val colors = NotesTheme.colors
@@ -273,6 +329,8 @@ fun InlineTableBlockView(
                 IosButtonGroupSeparator(height = 16.dp)
                 TableGroupItem("+ Col", enabled = cols < 5, onClick = onAddColumn)
                 TableGroupItem("− Col", enabled = cols > 1, onClick = onRemoveColumn)
+                IosButtonGroupSeparator(height = 16.dp)
+                TableGroupItem("Text", onClick = onConvertToText)
                 IosButtonGroupSeparator(height = 16.dp)
                 IosButtonGroupItem(
                     onClick = onDeleteTable,
@@ -527,11 +585,23 @@ fun NoteSketchOverlay(
     val typography = NotesTheme.typography
 
     val strokes = remember(initialStrokes) { mutableStateListOf<SketchStroke>().apply { addAll(initialStrokes) } }
+    val undoStack = remember { mutableStateListOf<List<SketchStroke>>() }
+    val redoStack = remember { mutableStateListOf<List<SketchStroke>>() }
     var activePoints by remember { mutableStateOf<List<SketchPoint>>(emptyList()) }
     var selectedTool by remember { mutableStateOf(SketchTool.PEN) }
+    var snapLines by remember { mutableStateOf(true) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
     var penWidth by remember { mutableFloatStateOf(4f) }
     var markerWidth by remember { mutableFloatStateOf(16f) }
     val activeStrokeWidth = if (selectedTool == SketchTool.HIGHLIGHTER) markerWidth else penWidth
+
+    fun pushSketchSnapshot() {
+        if (undoStack.size >= 30) undoStack.removeAt(0)
+        undoStack.add(strokes.toList())
+        redoStack.clear()
+    }
 
     val palette = remember(colors.isDark) {
         listOf(
@@ -571,44 +641,91 @@ fun NoteSketchOverlay(
                     .fillMaxSize()
                     .then(morphModifier)
                     .background(overlayBg)
+                    .graphicsLayer {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                        translationX = panX
+                        translationY = panY
+                    }
                     .layerBackdrop(sketchBackdrop)
                     .onSizeChanged { if (it.width > 0 && it.height > 0) canvasSize = it }
-                    .pointerInput(selectedTool, selectedColorArgb, activeStrokeWidth) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                val nx = (offset.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val ny = (offset.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                if (selectedTool == SketchTool.ERASER) {
-                                    eraseNear(strokes, nx, ny)
+                    .pointerInput(selectedTool, selectedColorArgb, activeStrokeWidth, snapLines, zoomScale, panX, panY) {
+                        fun toNorm(offset: Offset): Pair<Float, Float> {
+                            val w = canvasSize.width.coerceAtLeast(1).toFloat()
+                            val h = canvasSize.height.coerceAtLeast(1).toFloat()
+                            val cx = w / 2f
+                            val cy = h / 2f
+                            val ux = ((offset.x - cx - panX) / zoomScale) + cx
+                            val uy = ((offset.y - cy - panY) / zoomScale) + cy
+                            return (ux / w).coerceIn(0f, 1f) to (uy / h).coerceIn(0f, 1f)
+                        }
+                        awaitEachGesture {
+                            val firstDown = awaitFirstDown(requireUnconsumed = false)
+                            var isDrawing = false
+                            var eraseSnapshotted = false
+                            val downNorm = toNorm(firstDown.position)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) {
+                                    if (isDrawing && selectedTool != SketchTool.ERASER && activePoints.isNotEmpty()) {
+                                        pushSketchSnapshot()
+                                        val finalPts = if (snapLines) snapToLineIfStraight(activePoints) else activePoints
+                                        strokes.add(
+                                            SketchStroke(
+                                                points = finalPts,
+                                                colorArgb = selectedColorArgb,
+                                                strokeWidth = activeStrokeWidth,
+                                                isHighlighter = selectedTool == SketchTool.HIGHLIGHTER,
+                                            ),
+                                        )
+                                        activePoints = emptyList()
+                                    }
+                                    break
+                                }
+                                if (pressed.size >= 2) {
+                                    if (isDrawing) {
+                                        activePoints = emptyList()
+                                        isDrawing = false
+                                    }
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    val nextZoom = (zoomScale * zoom).coerceIn(1f, 3f)
+                                    zoomScale = nextZoom
+                                    if (nextZoom <= 1.02f) {
+                                        panX = 0f
+                                        panY = 0f
+                                    } else {
+                                        val maxPanX = canvasSize.width * (nextZoom - 1f) * 0.5f
+                                        val maxPanY = canvasSize.height * (nextZoom - 1f) * 0.5f
+                                        panX = (panX + pan.x).coerceIn(-maxPanX, maxPanX)
+                                        panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
+                                    }
+                                    event.changes.forEach { it.consume() }
                                 } else {
-                                    activePoints = listOf(SketchPoint(nx, ny))
+                                    val c = pressed.first()
+                                    c.consume()
+                                    val (nx, ny) = toNorm(c.position)
+                                    if (!isDrawing) {
+                                        isDrawing = true
+                                        if (selectedTool == SketchTool.ERASER) {
+                                            if (!eraseSnapshotted) {
+                                                pushSketchSnapshot()
+                                                eraseSnapshotted = true
+                                            }
+                                            eraseNear(strokes, downNorm.first, downNorm.second)
+                                        } else {
+                                            activePoints = listOf(SketchPoint(downNorm.first, downNorm.second))
+                                        }
+                                    }
+                                    if (selectedTool == SketchTool.ERASER) {
+                                        eraseNear(strokes, nx, ny)
+                                    } else {
+                                        activePoints = activePoints + SketchPoint(nx, ny)
+                                    }
                                 }
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val nx = (change.position.x / canvasSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val ny = (change.position.y / canvasSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                if (selectedTool == SketchTool.ERASER) {
-                                    eraseNear(strokes, nx, ny)
-                                } else {
-                                    activePoints = activePoints + SketchPoint(nx, ny)
-                                }
-                            },
-                            onDragEnd = {
-                                if (selectedTool != SketchTool.ERASER && activePoints.isNotEmpty()) {
-                                    strokes.add(
-                                        SketchStroke(
-                                            points = activePoints,
-                                            colorArgb = selectedColorArgb,
-                                            strokeWidth = activeStrokeWidth,
-                                            isHighlighter = selectedTool == SketchTool.HIGHLIGHTER,
-                                        ),
-                                    )
-                                    activePoints = emptyList()
-                                }
-                            },
-                            onDragCancel = { activePoints = emptyList() },
-                        )
+                            }
+                        }
                     },
             ) {
                 drawSketchStrokes(strokes)
@@ -654,9 +771,18 @@ fun NoteSketchOverlay(
                         height = IosRowHeights.Medium,
                         contentDescription = "Sketch Actions",
                     ) {
+                        val canUndo = undoStack.isNotEmpty()
+                        val canRedo = redoStack.isNotEmpty()
                         IosButtonGroupItem(
-                            onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
-                            enabled = strokes.isNotEmpty(),
+                            onClick = {
+                                if (canUndo) {
+                                    redoStack.add(strokes.toList())
+                                    val prev = undoStack.removeAt(undoStack.lastIndex)
+                                    strokes.clear()
+                                    strokes.addAll(prev)
+                                }
+                            },
+                            enabled = canUndo,
                             modifier = Modifier.size(IosRowHeights.Small),
                             shape = CircleShape,
                         ) {
@@ -664,14 +790,65 @@ fun NoteSketchOverlay(
                                 imageVector = NotesIcons.Undo,
                                 contentDescription = "Undo Stroke",
                                 colorFilter = ColorFilter.tint(
-                                    if (strokes.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                    if (canUndo) colors.accentGold else colors.labelTertiary,
                                 ),
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IosButtonGroupItem(
+                            onClick = {
+                                if (canRedo) {
+                                    undoStack.add(strokes.toList())
+                                    val next = redoStack.removeAt(redoStack.lastIndex)
+                                    strokes.clear()
+                                    strokes.addAll(next)
+                                }
+                            },
+                            enabled = canRedo,
+                            modifier = Modifier.size(IosRowHeights.Small),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Redo,
+                                contentDescription = "Redo Stroke",
+                                colorFilter = ColorFilter.tint(
+                                    if (canRedo) colors.accentGold else colors.labelTertiary,
+                                ),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                         IosButtonGroupSeparator()
                         IosButtonGroupItem(
-                            onClick = { strokes.clear() },
+                            onClick = {
+                                if (zoomScale > 1.05f) {
+                                    zoomScale = 1f
+                                    panX = 0f
+                                    panY = 0f
+                                } else {
+                                    snapLines = !snapLines
+                                }
+                            },
+                            selected = snapLines && zoomScale <= 1.05f,
+                            modifier = Modifier.height(IosRowHeights.Small),
+                            shape = IosShapes.Pill,
+                        ) {
+                            BasicText(
+                                text = if (zoomScale > 1.05f) "${"%.1f".format(zoomScale)}×" else "Snap",
+                                style = typography.caption.copy(
+                                    color = if (snapLines || zoomScale > 1.05f) colors.accentGold else colors.labelSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                        IosButtonGroupSeparator()
+                        IosButtonGroupItem(
+                            onClick = {
+                                if (strokes.isNotEmpty()) {
+                                    pushSketchSnapshot()
+                                    strokes.clear()
+                                }
+                            },
                             enabled = strokes.isNotEmpty(),
                             modifier = Modifier.size(IosRowHeights.Small),
                             shape = CircleShape,
@@ -682,7 +859,7 @@ fun NoteSketchOverlay(
                                 colorFilter = ColorFilter.tint(
                                     if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelTertiary,
                                 ),
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
@@ -926,6 +1103,284 @@ private fun eraseNear(strokes: MutableList<SketchStroke>, nx: Float, ny: Float) 
     val hitRadius = 0.045f
     strokes.removeAll { stroke ->
         stroke.points.any { pt -> hypot(pt.x - nx, pt.y - ny) <= hitRadius }
+    }
+}
+
+/** Straightens a freehand stroke into a clean 2-point line when its points stay close to the chord. */
+internal fun snapToLineIfStraight(
+    points: List<SketchPoint>,
+    maxDeviation: Float = 0.022f,
+    minLength: Float = 0.08f,
+): List<SketchPoint> {
+    if (points.size < 4) return points
+    val a = points.first()
+    val b = points.last()
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val len = hypot(dx, dy)
+    if (len < minLength) return points
+    val maxDist = points.maxOf { p ->
+        abs(dy * p.x - dx * p.y + b.x * a.y - b.y * a.x) / len
+    }
+    return if (maxDist <= maxDeviation) listOf(a, b) else points
+}
+
+/** Private storage & recorder helper for Voice Note `.m4a` memos. */
+object NoteAudioStorage {
+    private const val MEDIA_DIR = "note_media"
+
+    fun createAudioFile(context: Context): File {
+        val dir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
+        return File(dir, "audio_${UUID.randomUUID()}.m4a")
+    }
+
+    fun startRecorder(context: Context, outputFile: File): MediaRecorder? = runCatching {
+        val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(context)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
+        recorder.apply {
+            setAudioSource(MediaRecorder.AudioSource.MIC)
+            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            setAudioEncodingBitRate(96_000)
+            setAudioSamplingRate(44_100)
+            setOutputFile(outputFile.absolutePath)
+            prepare()
+            start()
+        }
+    }.getOrNull()
+
+    fun stopQuietly(recorder: MediaRecorder?) {
+        if (recorder == null) return
+        runCatching { recorder.stop() }
+        runCatching { recorder.reset() }
+        runCatching { recorder.release() }
+    }
+
+    fun formatDuration(ms: Long): String {
+        val totalSec = (ms / 1000L).coerceAtLeast(0L)
+        val mins = totalSec / 60L
+        val secs = totalSec % 60L
+        return String.format(Locale.US, "%d:%02d", mins, secs)
+    }
+}
+
+@Composable
+fun InlineAudioBlockView(
+    block: NoteBlock.AudioBlock,
+    onDelete: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    var isPlaying by remember(block.filePath) { mutableStateOf(false) }
+    var progress by remember(block.filePath) { mutableFloatStateOf(0f) }
+    var positionMs by remember(block.filePath) { mutableLongStateOf(0L) }
+    var player by remember(block.filePath) { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(block.filePath) {
+        onDispose {
+            runCatching {
+                player?.stop()
+                player?.release()
+            }
+            player = null
+        }
+    }
+
+    LaunchedEffect(isPlaying, player) {
+        while (isPlaying && player != null) {
+            val mp = player ?: break
+            val dur = mp.duration.takeIf { it > 0 } ?: block.durationMs.toInt().coerceAtLeast(1)
+            val pos = runCatching { mp.currentPosition }.getOrDefault(0)
+            positionMs = pos.toLong()
+            progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            delay(120L)
+        }
+    }
+
+    IosPlainPanel(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        shape = IosShapes.Card,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            IosPillButton(
+                onClick = {
+                    val current = player
+                    if (isPlaying && current != null) {
+                        runCatching { current.pause() }
+                        isPlaying = false
+                    } else if (current != null) {
+                        runCatching { current.start() }
+                        isPlaying = true
+                    } else {
+                        val file = File(block.filePath)
+                        if (!file.exists()) return@IosPillButton
+                        val created = runCatching {
+                            MediaPlayer().apply {
+                                setDataSource(file.absolutePath)
+                                prepare()
+                                setOnCompletionListener {
+                                    isPlaying = false
+                                    progress = 0f
+                                    positionMs = 0L
+                                }
+                                start()
+                            }
+                        }.getOrNull()
+                        if (created != null) {
+                            player = created
+                            isPlaying = true
+                        }
+                    }
+                },
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+            ) {
+                Image(
+                    imageVector = if (isPlaying) NotesIcons.Pause else NotesIcons.Play,
+                    contentDescription = if (isPlaying) "Pause Audio" else "Play Audio",
+                    colorFilter = ColorFilter.tint(colors.accentGold),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        text = block.label.ifBlank { "Voice Memo" },
+                        style = typography.callout.copy(
+                            color = colors.labelPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    BasicText(
+                        text = NoteAudioStorage.formatDuration(
+                            if (isPlaying || positionMs > 0L) positionMs else block.durationMs,
+                        ),
+                        style = typography.caption.copy(color = colors.labelSecondary),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(colors.separator),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentGold),
+                    )
+                }
+            }
+
+            IosPillButton(
+                onClick = {
+                    runCatching {
+                        player?.stop()
+                        player?.release()
+                    }
+                    player = null
+                    isPlaying = false
+                    NoteMediaStorage.deleteFileQuietly(block.filePath)
+                    onDelete()
+                },
+                modifier = Modifier.size(30.dp),
+                shape = CircleShape,
+            ) {
+                Image(
+                    imageVector = NotesIcons.Close,
+                    contentDescription = "Delete Voice Memo",
+                    colorFilter = ColorFilter.tint(colors.labelSecondary),
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AudioRecordBar(
+    elapsedMs: Long,
+    onCancel: () -> Unit,
+    onStopAndSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    IosPlainPanel(
+        modifier = modifier.fillMaxWidth(),
+        shape = IosShapes.Pill,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(colors.destructiveRed),
+            )
+            BasicText(
+                text = "Recording · ${NoteAudioStorage.formatDuration(elapsedMs)}",
+                style = typography.callout.copy(
+                    color = colors.labelPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            IosPillButton(
+                onClick = onCancel,
+                modifier = Modifier.height(32.dp),
+                shape = IosShapes.Pill,
+            ) {
+                BasicText(
+                    text = "Cancel",
+                    style = typography.caption.copy(color = colors.labelSecondary),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
+            IosPillButton(
+                onClick = onStopAndSave,
+                modifier = Modifier.height(32.dp),
+                shape = IosShapes.Pill,
+                containerColor = colors.accentGold,
+            ) {
+                BasicText(
+                    text = "Save",
+                    style = typography.caption.copy(
+                        color = Color.Black,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                )
+            }
+        }
     }
 }
 

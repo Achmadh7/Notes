@@ -1,5 +1,11 @@
 package com.notedpad.app.ui.editor
 
+import android.Manifest
+import android.media.MediaRecorder
+import android.net.Uri
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
+import java.io.File
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -206,7 +212,76 @@ fun NoteEditorScreen(
     var showMoveDialog by remember { mutableStateOf(false) }
     var pinDialogMode by remember { mutableStateOf<PinPromptMode?>(null) }
     var sketchSession by remember { mutableStateOf<SketchMorphSession?>(null) }
+    var pendingScanUri by remember { mutableStateOf<Uri?>(null) }
+    var isRecordingAudio by remember { mutableStateOf(false) }
+    var activeRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var recordingFile by remember { mutableStateOf<File?>(null) }
+    var recordingStartMs by remember { mutableLongStateOf(0L) }
+    var recordingElapsedMs by remember { mutableLongStateOf(0L) }
     val biometricAvailable = remember(context) { BiometricUnlockHelper.isAvailable(context) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (activeRecorder != null) {
+                NoteAudioStorage.stopQuietly(activeRecorder)
+                activeRecorder = null
+                recordingFile?.delete()
+                recordingFile = null
+            }
+        }
+    }
+
+    LaunchedEffect(isRecordingAudio, recordingStartMs) {
+        while (isRecordingAudio) {
+            recordingElapsedMs = (System.currentTimeMillis() - recordingStartMs).coerceAtLeast(0L)
+            delay(200L)
+        }
+    }
+
+    fun startAudioRecording() {
+        val file = NoteAudioStorage.createAudioFile(context)
+        val recorder = NoteAudioStorage.startRecorder(context, file)
+        if (recorder != null) {
+            activeRecorder = recorder
+            recordingFile = file
+            recordingStartMs = System.currentTimeMillis()
+            recordingElapsedMs = 0L
+            isRecordingAudio = true
+        } else {
+            file.delete()
+            toastController.show(title = "Mic unavailable")
+        }
+    }
+
+    val recordAudioPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            startAudioRecording()
+        } else {
+            toastController.show(title = "Mic permission denied")
+        }
+    }
+
+    val scanCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val uri = pendingScanUri
+        pendingScanUri = null
+        if (success && uri != null) {
+            scope.launch {
+                val savedPath = NoteMediaStorage.copyImageToInternalStorage(
+                    context = context,
+                    uri = uri,
+                    enhanceDocument = true,
+                )
+                if (savedPath != null) {
+                    viewModel.insertImage(savedPath)
+                    toastController.show(title = "Document scanned")
+                }
+            }
+        }
+    }
 
     BackHandler(enabled = sketchSession != null) {
         sketchSession = null
@@ -525,6 +600,7 @@ fun NoteEditorScreen(
                         onRemoveTableRow = { viewModel.removeTableRow(block.id) },
                         onAddTableColumn = { viewModel.addTableColumn(block.id) },
                         onRemoveTableColumn = { viewModel.removeTableColumn(block.id) },
+                        onConvertTableToText = { viewModel.convertTableToText(block.id) },
                         onImageCaptionChange = { caption -> viewModel.updateImageCaption(block.id, caption) },
                         sketchModifier = Modifier.iosSharedBounds(
                             key = "sketch_morph_${block.id}",
@@ -536,6 +612,7 @@ fun NoteEditorScreen(
                                 is NoteBlock.TableBlock -> "Table deleted"
                                 is NoteBlock.ImageBlock -> "Photo removed"
                                 is NoteBlock.SketchBlock -> "Sketch deleted"
+                                is NoteBlock.AudioBlock -> "Voice memo deleted"
                                 else -> "Block removed"
                             }
                             viewModel.deleteBlock(block.id)
@@ -834,6 +911,79 @@ fun NoteEditorScreen(
                                 }
                                 IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                             }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            IosMenuRow(
+                                staggerIndex = 2,
+                                onClick = {
+                                    showMoreMenu = false
+                                    recordAudioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                },
+                                trailing = {
+                                    Image(
+                                        imageVector = NotesIcons.Mic,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            ) {
+                                BasicText(
+                                    text = "Record Audio",
+                                    style = typography.callout.copy(color = colors.labelPrimary),
+                                )
+                            }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            IosMenuRow(
+                                staggerIndex = 2,
+                                onClick = {
+                                    showMoreMenu = false
+                                    val uri = runCatching { NoteMediaStorage.createCameraScanUri(context) }.getOrNull()
+                                    if (uri != null) {
+                                        pendingScanUri = uri
+                                        scanCameraLauncher.launch(uri)
+                                    } else {
+                                        toastController.show(title = "Camera unavailable")
+                                    }
+                                },
+                                trailing = {
+                                    Image(
+                                        imageVector = NotesIcons.Camera,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            ) {
+                                BasicText(
+                                    text = "Scan Document",
+                                    style = typography.callout.copy(color = colors.labelPrimary),
+                                )
+                            }
+                            val focusedTextForTable = note.blocks.firstOrNull { it.id == state.focusedBlockId } as? NoteBlock.TextBlock
+                            if (focusedTextForTable != null && (focusedTextForTable.text.contains('|') || focusedTextForTable.text.contains('\t'))) {
+                                IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                IosMenuRow(
+                                    staggerIndex = 2,
+                                    onClick = {
+                                        showMoreMenu = false
+                                        viewModel.convertTextBlockToTable(focusedTextForTable.id)
+                                    },
+                                    trailing = {
+                                        Image(
+                                            imageVector = NotesIcons.Table,
+                                            contentDescription = null,
+                                            colorFilter = ColorFilter.tint(colors.accentGold),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    },
+                                ) {
+                                    BasicText(
+                                        text = "Convert to Table",
+                                        style = typography.callout.copy(color = colors.labelPrimary),
+                                    )
+                                }
+                            }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                             IosMenuRow(
                                 staggerIndex = 3,
                                 onClick = {
@@ -1191,6 +1341,38 @@ fun NoteEditorScreen(
                     if (linkQuery != null) viewModel.findLinkCandidates(linkQuery) else emptyList()
                 }
 
+                // Active voice memo recorder pill
+                AnimatedVisibility(
+                    visible = isRecordingAudio,
+                    enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)) +
+                        scaleIn(IosMotion.standardSpring(NotesTheme.reducedMotion), initialScale = 0.94f),
+                    exit = fadeOut(IosMotion.fastExit(NotesTheme.reducedMotion)) +
+                        scaleOut(IosMotion.fastExit(NotesTheme.reducedMotion), targetScale = 0.95f),
+                ) {
+                    AudioRecordBar(
+                        elapsedMs = recordingElapsedMs,
+                        onCancel = {
+                            NoteAudioStorage.stopQuietly(activeRecorder)
+                            activeRecorder = null
+                            recordingFile?.delete()
+                            recordingFile = null
+                            isRecordingAudio = false
+                        },
+                        onStopAndSave = {
+                            val file = recordingFile
+                            val dur = recordingElapsedMs.coerceAtLeast(1_000L)
+                            NoteAudioStorage.stopQuietly(activeRecorder)
+                            activeRecorder = null
+                            recordingFile = null
+                            isRecordingAudio = false
+                            if (file != null && file.exists()) {
+                                viewModel.insertAudio(file.absolutePath, dur)
+                                toastController.show(title = "Voice memo saved")
+                            }
+                        },
+                    )
+                }
+
                 // Floating >> Quick Note Link Picker
                 AnimatedVisibility(
                     visible = linkQuery != null && linkCandidates.isNotEmpty() && focusedBlock != null,
@@ -1499,6 +1681,7 @@ private fun EditorBlockRow(
     onRemoveTableRow: () -> Unit,
     onAddTableColumn: () -> Unit,
     onRemoveTableColumn: () -> Unit,
+    onConvertTableToText: () -> Unit,
     onImageCaptionChange: (String) -> Unit,
     sketchModifier: Modifier = Modifier,
     onEditSketch: (NoteBlock.SketchBlock) -> Unit,
@@ -1518,6 +1701,7 @@ private fun EditorBlockRow(
                 onRemoveRow = onRemoveTableRow,
                 onAddColumn = onAddTableColumn,
                 onRemoveColumn = onRemoveTableColumn,
+                onConvertToText = onConvertTableToText,
                 onDeleteTable = onDeleteBlock,
             )
         }
@@ -1536,6 +1720,13 @@ private fun EditorBlockRow(
                 block = block,
                 modifier = sketchModifier,
                 onEdit = { onEditSketch(block) },
+                onDelete = onDeleteBlock,
+            )
+        }
+
+        is NoteBlock.AudioBlock -> {
+            InlineAudioBlockView(
+                block = block,
                 onDelete = onDeleteBlock,
             )
         }

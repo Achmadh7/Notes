@@ -1,5 +1,12 @@
 package com.notedpad.app.ui
 
+import android.net.Uri
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.notedpad.app.data.model.BlockStyle
+import com.notedpad.app.data.model.NoteBlock
+import com.notedpad.app.data.model.SystemFolderType
+import com.notedpad.app.ui.editor.NoteMediaStorage
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -61,14 +68,75 @@ private object Routes {
     fun editor(noteId: String) = "editor/$noteId"
 }
 
+sealed interface AppLaunchAction {
+    data object NewNote : AppLaunchAction
+    data object OpenSearch : AppLaunchAction
+    data class OpenNote(val noteId: String) : AppLaunchAction
+    data class ShareText(val text: String) : AppLaunchAction
+    data class ShareImage(val uri: Uri) : AppLaunchAction
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NotedpadApp(
     repository: NotesRepository,
     lockManager: NoteLockManager,
+    launchAction: AppLaunchAction? = null,
+    onLaunchActionConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
     val reducedMotion = NotesTheme.reducedMotion
+    LaunchedEffect(launchAction) {
+        val action = launchAction ?: return@LaunchedEffect
+        when (action) {
+            AppLaunchAction.NewNote -> {
+                val created = repository.createNote("")
+                navController.navigate(Routes.editor(created.id))
+            }
+            AppLaunchAction.OpenSearch -> {
+                val allId = repository.folders.value
+                    .firstOrNull { it.systemType == SystemFolderType.ALL_NOTES }?.id
+                if (allId != null) {
+                    navController.navigate(Routes.notesList(allId))
+                }
+            }
+            is AppLaunchAction.OpenNote -> {
+                if (repository.getNote(action.noteId) != null) {
+                    navController.navigate(Routes.editor(action.noteId))
+                }
+            }
+            is AppLaunchAction.ShareText -> {
+                val lines = action.text.lines()
+                val title = lines.firstOrNull().orEmpty().take(120)
+                val body = lines.drop(1).joinToString("\n").trim()
+                val blocks = buildList {
+                    add(NoteBlock.TextBlock(style = BlockStyle.TITLE, text = title))
+                    if (body.isNotEmpty()) {
+                        add(NoteBlock.TextBlock(style = BlockStyle.BODY, text = body))
+                    } else {
+                        add(NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""))
+                    }
+                }
+                val created = repository.createNoteWithBlocks(blocks = blocks)
+                navController.navigate(Routes.editor(created.id))
+            }
+            is AppLaunchAction.ShareImage -> {
+                val savedPath = NoteMediaStorage.copyImageToInternalStorage(context, action.uri)
+                if (savedPath != null) {
+                    val created = repository.createNoteWithBlocks(
+                        blocks = listOf(
+                            NoteBlock.TextBlock(style = BlockStyle.TITLE, text = ""),
+                            NoteBlock.ImageBlock(filePath = savedPath),
+                            NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
+                        ),
+                    )
+                    navController.navigate(Routes.editor(created.id))
+                }
+            }
+        }
+        onLaunchActionConsumed()
+    }
     val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = IosMotion.EaseOut)
     val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 220, easing = IosMotion.EaseOut)
     val pushSlide = IosMotion.standardSpring<IntOffset>(reducedMotion)

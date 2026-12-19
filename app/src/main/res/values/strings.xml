@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Notes</string>
+    <string name="shortcut_new_note_short">New Note</string>
+    <string name="shortcut_new_note_long">Create a new note</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search all notes</string>
+    <string name="widget_description">Pinned and recent notes with quick compose</string>
+    <string name="widget_empty">No notes yet</string>
 </resources>

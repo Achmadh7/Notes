@@ -151,6 +151,17 @@ sealed interface NoteBlock {
     ) : NoteBlock {
         override val text: String get() = ""
     }
+
+    @Serializable
+    @SerialName("audio")
+    data class AudioBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        val filePath: String,
+        val durationMs: Long = 0L,
+        val label: String = "Voice Memo",
+    ) : NoteBlock {
+        override val text: String get() = label
+    }
 }
 
 enum class PaperStyle(val label: String) {
@@ -181,6 +192,7 @@ data class Note(
             is NoteBlock.TableBlock -> false
             is NoteBlock.ImageBlock -> false
             is NoteBlock.SketchBlock -> block.strokes.isEmpty()
+            is NoteBlock.AudioBlock -> false
         }
     }
 
@@ -191,6 +203,7 @@ data class Note(
         if (!firstNonBlank.isNullOrEmpty()) return NoteLinkParser.displayText(firstNonBlank)
         return when {
             blocks.any { it is NoteBlock.ImageBlock } -> "Photo Note"
+            blocks.any { it is NoteBlock.AudioBlock } -> "Voice Memo"
             blocks.any { it is NoteBlock.SketchBlock && it.strokes.isNotEmpty() } -> "Sketch Note"
             blocks.any { it is NoteBlock.TableBlock } -> "Table Note"
             else -> "New Note"
@@ -217,6 +230,7 @@ data class Note(
                 is NoteBlock.TableBlock -> "Table (${block.rows.size}×${block.rows.firstOrNull()?.size ?: 0})"
                 is NoteBlock.ImageBlock -> block.caption.ifBlank { "Photo" }
                 is NoteBlock.SketchBlock -> if (block.strokes.isNotEmpty()) "Sketch" else null
+                is NoteBlock.AudioBlock -> block.label.ifBlank { "Voice Memo" }
             }
         }.joinToString(" ")
         return rest.ifBlank { "No additional text" }
@@ -227,7 +241,7 @@ data class Note(
     fun hasChecklist(): Boolean = blocks.any { it is NoteBlock.ChecklistBlock }
 
     fun hasAttachment(): Boolean = blocks.any {
-        it is NoteBlock.ImageBlock || it is NoteBlock.SketchBlock || it is NoteBlock.TableBlock
+        it is NoteBlock.ImageBlock || it is NoteBlock.SketchBlock || it is NoteBlock.TableBlock || it is NoteBlock.AudioBlock
     }
 
     fun extractTags(): Set<String> {
@@ -388,6 +402,10 @@ data class Note(
                 is NoteBlock.SketchBlock -> {
                     numberIndex = 1
                     if (block.strokes.isNotEmpty()) sb.appendLine("_[Sketch]_")
+                }
+                is NoteBlock.AudioBlock -> {
+                    numberIndex = 1
+                    sb.appendLine("_[${block.label.ifBlank { "Voice Memo" }}]_")
                 }
             }
         }

@@ -1,6 +1,8 @@
 package com.notedpad.app
 
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,18 +11,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.notedpad.app.data.local.SqliteNotesStorage
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.security.NoteLockManager
 import com.notedpad.app.data.security.SharedPreferencesPasscodeStore
+import com.notedpad.app.ui.AppLaunchAction
 import com.notedpad.app.ui.NotedpadApp
 import com.notedpad.app.ui.theme.NotedpadTheme
+import com.notedpad.app.ui.widget.NotedpadWidgetProvider
 import kotlinx.coroutines.Dispatchers
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var lockManager: NoteLockManager
+    private var pendingLaunchAction by mutableStateOf<AppLaunchAction?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +38,8 @@ class MainActivity : ComponentActivity() {
                 splashView.remove()
             }
         }
+
+        pendingLaunchAction = extractLaunchAction(intent)
 
         val storage = SqliteNotesStorage(applicationContext)
         val repository = NotesRepository(storage, ioDispatcher = Dispatchers.IO)
@@ -48,15 +58,60 @@ class MainActivity : ComponentActivity() {
             val repo = remember { repository }
             val lockMgr = remember { lockManager }
             NotedpadTheme(darkTheme = isDark) {
-                NotedpadApp(repository = repo, lockManager = lockMgr)
+                NotedpadApp(
+                    repository = repo,
+                    lockManager = lockMgr,
+                    launchAction = pendingLaunchAction,
+                    onLaunchActionConsumed = { pendingLaunchAction = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractLaunchAction(intent)?.let { pendingLaunchAction = it }
     }
 
     override fun onStop() {
         super.onStop()
         if (::lockManager.isInitialized) {
             lockManager.lockAllSessions()
+        }
+        NotedpadWidgetProvider.notifyUpdated(applicationContext)
+    }
+
+    private fun extractLaunchAction(intent: Intent?): AppLaunchAction? {
+        if (intent == null) return null
+        return when (intent.action) {
+            NotedpadWidgetProvider.ACTION_NEW_NOTE -> AppLaunchAction.NewNote
+            NotedpadWidgetProvider.ACTION_SEARCH -> AppLaunchAction.OpenSearch
+            NotedpadWidgetProvider.ACTION_OPEN_NOTE -> {
+                intent.getStringExtra(NotedpadWidgetProvider.EXTRA_NOTE_ID)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { AppLaunchAction.OpenNote(it) }
+            }
+            Intent.ACTION_SEND -> {
+                val type = intent.type.orEmpty()
+                when {
+                    type.startsWith("text/") -> {
+                        val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().trim()
+                        if (shared.isNotEmpty()) AppLaunchAction.ShareText(shared) else null
+                    }
+                    type.startsWith("image/") -> {
+                        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                        }
+                        uri?.let { AppLaunchAction.ShareImage(it) }
+                    }
+                    else -> null
+                }
+            }
+            else -> null
         }
     }
 }
