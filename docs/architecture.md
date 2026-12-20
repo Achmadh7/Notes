@@ -76,9 +76,9 @@ List-to-list pushes use horizontal slide transitions with parallax and dim. Edit
 
 ## Glass rendering pipeline
 
-`kyantGlassSurface` wraps `io.github.kyant0:backdrop:2.0.1` and selects behavior by Android API level and system accessibility settings:
+`kyantGlassSurface` wraps `io.github.kyant0:backdrop:2.0.2` and selects behavior by Android API level and system accessibility settings:
 
-- API 31+: backdrop blur, vibrancy, and SDF edge refraction.
+- API 31+: backdrop color controls, blur, and SDF edge refraction.
 - API 33+: adds `AMBIENT_SPECULAR_AGSL` along the `0.65.dp` outline stroke. `ProvideGlassTiltLight` listens to the rotation vector sensor (`SENSOR_DELAY_UI`) while the app is started and updates `LocalGlassLightAngle` with smoothing and quantization.
 - API 26 to 30: skips backdrop blur and raises surface opacity with a static gradient rim.
 - Reduced motion: disables the tilt sensor listener, shared-bounds morphs, and elastic press springs.

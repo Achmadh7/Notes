@@ -26,7 +26,7 @@ Android note-taking app written in Kotlin and Jetpack Compose, modeled after App
 | Language | Kotlin `2.5.0` (JVM 17) |
 | UI | Jetpack Compose (BOM `2026.12.00`) |
 | Android | AGP `9.5.3`, `compileSdk 37.1`, `minSdk 26`, `targetSdk 37` |
-| Glass and motion | `io.github.kyant0:backdrop:2.0.1`, AGSL rim shader (API 33+) |
+| Glass and motion | `io.github.kyant0:backdrop:2.0.2`, AGSL rim shader (API 33+) |
 | Architecture | Single-module MVVM (`ViewModel`, `StateFlow`, Navigation Compose `2.9.5`) |
 | Storage | Local SQLite, `kotlinx.serialization-json 1.11.0` |
 | Tests | JUnit `4.13.2`, `kotlinx-coroutines-test 1.10.2` |
@@ -56,7 +56,7 @@ See [docs/architecture.md](docs/architecture.md) for how state, storage writes, 
 
 ## Glass rendering and compatibility
 
-Floating controls use `kyant0:backdrop:2.0.1` for blur and refraction on Android 12+ (API 31+). On Android 13+ (API 33+), an AGSL rim shader shifts the edge highlight as you tilt the device, pausing when the app stops or reduced motion is on. Older Android versions fall back to a static gradient rim and higher surface opacity.
+Floating controls use `kyant0:backdrop:2.0.2` for blur and refraction on Android 12+ (API 31+). On Android 13+ (API 33+), an AGSL rim shader shifts the edge highlight as you tilt the device, pausing when the app stops or reduced motion is on. Older Android versions fall back to a static gradient rim and higher surface opacity.
 
 ## Build and test
 

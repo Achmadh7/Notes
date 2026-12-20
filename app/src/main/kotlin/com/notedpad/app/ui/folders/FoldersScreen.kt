@@ -726,6 +726,7 @@ fun FoldersScreen(
         CreateFolderOrSmartDialog(
             parentCandidates = state.parentCandidates,
             availableTags = state.tags,
+            topAnchorOffset = statusPadding + 104.dp,
             onDismiss = { showCreateFolderDialog = false },
             onCreateFolder = { name, parentId ->
                 viewModel.createFolder(name, parentId)
@@ -801,6 +802,7 @@ private fun TagBrowserChip(
 private fun CreateFolderOrSmartDialog(
     parentCandidates: List<Folder>,
     availableTags: List<TagWithCount>,
+    topAnchorOffset: Dp,
     onDismiss: () -> Unit,
     onCreateFolder: (name: String, parentId: String?) -> Unit,
     onCreateSmartFolder: (name: String, rule: SmartFolderRule) -> Unit,
@@ -830,9 +832,15 @@ private fun CreateFolderOrSmartDialog(
 
     IosDialogContainer(
         horizontalPadding = 16.dp,
-        cardColor = if (colors.isDark) Color(0xFF2C2C30) else Color.White,
-        cardTintAlpha = if (colors.isDark) 0.62f else 0.85f,
-        cardBlurDp = 3.dp,
+        scrimMaxAlpha = 0.54f,
+        cardColor = if (colors.isDark) Color(0xFF222226) else Color.White,
+        cardTintAlpha = if (colors.isDark) 0.84f else 0.92f,
+        cardBlurDp = 24.dp,
+        cardShape = IosShapes.Menu,
+        anchorTopPadding = topAnchorOffset,
+        backdropBrightness = if (colors.isDark) -0.06f else 0.04f,
+        backdropContrast = 0.84f,
+        backdropSaturation = 1.25f,
         onDismiss = onDismiss,
     ) { dismiss ->
         Column(
@@ -840,32 +848,15 @@ private fun CreateFolderOrSmartDialog(
                 .padding(18.dp)
                 .animateContentSize(IosMotion.standardSpring(NotesTheme.reducedMotion)),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.accentGold.copy(alpha = if (colors.isDark) 0.16f else 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        imageVector = if (modeTab == 0) NotesIcons.Folder else NotesIcons.SmartFolder,
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(colors.accentGold),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                BasicText(
-                    text = if (modeTab == 0) "New Folder" else "New Smart Folder",
-                    style = typography.headline.copy(
-                        color = colors.labelPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
+            BasicText(
+                text = if (modeTab == 0) "New Folder" else "New Smart Folder",
+                style = typography.title2.copy(
+                    color = colors.labelPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             IosSegmentedTabs(
                 items = listOf("Folder", "Smart Folder"),
                 selectedIndex = modeTab,
@@ -888,20 +879,11 @@ private fun CreateFolderOrSmartDialog(
                 accentColor = colors.accentGold,
                 errorMessage = nameError,
                 shakeTrigger = shakeTrigger,
+                reserveErrorSpace = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                leading = {
-                    Image(
-                        imageVector = NotesIcons.SketchPen,
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            if (name.isNotEmpty()) colors.accentGold else colors.labelSecondary,
-                        ),
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             if (modeTab == 0) {
                 if (parentCandidates.isNotEmpty()) {
                     val parentOptions = remember(parentCandidates) {
@@ -912,7 +894,7 @@ private fun CreateFolderOrSmartDialog(
                         options = parentOptions,
                         selectedValue = selectedParentId,
                         onSelect = { selectedParentId = it },
-                        label = "LOCATION",
+                        label = "Location",
                         placeholder = "Top Level",
                         accentColor = colors.accentGold,
                         rowLabel = "Inside",
@@ -922,7 +904,7 @@ private fun CreateFolderOrSmartDialog(
                     Spacer(modifier = Modifier.height(4.dp))
                 }
             } else {
-                SectionCaption("INCLUDE NOTES THAT ARE")
+                SectionCaption("Include Notes That Are")
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -948,7 +930,7 @@ private fun CreateFolderOrSmartDialog(
                 }
                 if (availableTags.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(14.dp))
-                    SectionCaption("AND TAGGED")
+                    SectionCaption("Tags")
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1028,12 +1010,11 @@ private fun SectionCaption(text: String) {
     val colors = NotesTheme.colors
     BasicText(
         text = text,
-        style = NotesTheme.typography.caption.copy(
+        style = NotesTheme.typography.footnote.copy(
             color = colors.labelSecondary,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.3.sp,
         ),
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
     )
 }
 
@@ -1048,7 +1029,7 @@ private fun SmartRuleTile(
 ) {
     val colors = NotesTheme.colors
     val reducedMotion = NotesTheme.reducedMotion
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     val bg by animateColorAsState(
         targetValue = if (checked) {
             colors.accentGold.copy(alpha = if (colors.isDark) 0.18f else 0.20f)
@@ -1060,9 +1041,14 @@ private fun SmartRuleTile(
         animationSpec = IosMotion.fastColorFade(reducedMotion),
         label = "SmartRuleTileBg",
     )
+    val checkAlpha by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = IosMotion.fastFade(reducedMotion),
+        label = "SmartRuleTileCheck",
+    )
     Row(
         modifier = modifier
-            .height(46.dp)
+            .height(44.dp)
             .clip(shape)
             .background(bg)
             .border(
@@ -1080,7 +1066,7 @@ private fun SmartRuleTile(
             colorFilter = ColorFilter.tint(if (checked) colors.accentGold else colors.labelSecondary),
             modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         BasicText(
             text = label,
             style = NotesTheme.typography.subheadline.copy(color = colors.labelPrimary),
@@ -1088,21 +1074,26 @@ private fun SmartRuleTile(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (checked) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(colors.accentGold),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    imageVector = NotesIcons.Checkmark,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(Color.Black),
-                    modifier = Modifier.size(12.dp),
-                )
-            }
+        Spacer(modifier = Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    alpha = checkAlpha
+                    val s = if (reducedMotion) 1f else 0.72f + 0.28f * checkAlpha
+                    scaleX = s
+                    scaleY = s
+                }
+                .clip(CircleShape)
+                .background(colors.accentGold),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                imageVector = NotesIcons.Checkmark,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Color.Black),
+                modifier = Modifier.size(12.dp),
+            )
         }
     }
 }
@@ -1117,19 +1108,19 @@ private fun FilterOptionChip(
     val typography = NotesTheme.typography
     Box(
         modifier = Modifier
-            .clip(IosShapes.Pill)
+            .clip(IosShapes.Control)
             .background(
-                if (selected) colors.accentGold.copy(alpha = if (colors.isDark) 0.30f else 0.22f)
+                if (selected) colors.accentGold.copy(alpha = if (colors.isDark) 0.24f else 0.20f)
                 else if (colors.isDark) Color.White.copy(alpha = 0.08f)
                 else Color.Black.copy(alpha = 0.05f),
             )
             .border(
-                width = 0.75.dp,
-                color = if (selected) colors.accentGold else colors.separator.copy(alpha = 0.35f),
-                shape = IosShapes.Pill,
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) colors.accentGold.copy(alpha = 0.55f) else Color.Transparent,
+                shape = IosShapes.Control,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
         BasicText(
             text = label,

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -495,6 +496,11 @@ fun IosDialogContainer(
     cardColor: Color? = null,
     cardTintAlpha: Float? = null,
     cardBlurDp: Dp? = null,
+    cardShape: CornerBasedShape = IosShapes.Dialog,
+    anchorTopPadding: Dp? = null,
+    backdropBrightness: Float? = null,
+    backdropContrast: Float? = null,
+    backdropSaturation: Float? = null,
     onDismiss: () -> Unit,
     content: @Composable (requestDismiss: () -> Unit) -> Unit,
 ) {
@@ -533,6 +539,11 @@ fun IosDialogContainer(
                 cardColor = cardColor,
                 cardTintAlpha = cardTintAlpha,
                 cardBlurDp = cardBlurDp,
+                cardShape = cardShape,
+                anchorTopPadding = anchorTopPadding,
+                backdropBrightness = backdropBrightness,
+                backdropContrast = backdropContrast,
+                backdropSaturation = backdropSaturation,
                 backdrop = capturedBackdrop,
                 onDismiss = ::requestDismiss,
                 content = { latestContent(::requestDismiss) },
@@ -555,6 +566,11 @@ fun IosDialogContainer(
                 cardColor = cardColor,
                 cardTintAlpha = cardTintAlpha,
                 cardBlurDp = cardBlurDp,
+                cardShape = cardShape,
+                anchorTopPadding = anchorTopPadding,
+                backdropBrightness = backdropBrightness,
+                backdropContrast = backdropContrast,
+                backdropSaturation = backdropSaturation,
                 backdrop = emptyBackdrop(),
                 onDismiss = ::requestDismiss,
                 content = { latestContent(::requestDismiss) },
@@ -572,6 +588,11 @@ private fun IosDialogOverlayContent(
     cardColor: Color?,
     cardTintAlpha: Float?,
     cardBlurDp: Dp?,
+    cardShape: CornerBasedShape,
+    anchorTopPadding: Dp?,
+    backdropBrightness: Float?,
+    backdropContrast: Float?,
+    backdropSaturation: Float?,
     backdrop: Backdrop,
     onDismiss: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
@@ -588,12 +609,18 @@ private fun IosDialogOverlayContent(
                 indication = null,
                 onClick = onDismiss,
             ),
-        contentAlignment = Alignment.Center,
+        contentAlignment = if (anchorTopPadding != null) Alignment.TopCenter else Alignment.Center,
     ) {
         IosSurfaceCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding)
+                .then(
+                    if (anchorTopPadding != null) {
+                        Modifier.padding(top = anchorTopPadding, bottom = 16.dp, start = horizontalPadding, end = horizontalPadding)
+                    } else {
+                        Modifier.padding(horizontal = horizontalPadding)
+                    },
+                )
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -605,13 +632,16 @@ private fun IosDialogOverlayContent(
                     indication = null,
                     onClick = {},
                 ),
-            shape = IosShapes.Dialog,
+            shape = cardShape,
             material = if (cardColor != null) IosGlassMaterial.Tinted else IosGlassMaterial.Frosted,
             backgroundColor = cardColor,
             blurDp = cardBlurDp ?: IosGlassDefaults.PaneBlur,
             tintAlpha = cardTintAlpha ?: if (colors.isDark) IosGlassDefaults.PaneTintDark else IosGlassDefaults.PaneTintLight,
             backdrop = backdrop,
             provideNestedGlass = true,
+            backdropBrightness = backdropBrightness,
+            backdropContrast = backdropContrast,
+            backdropSaturation = backdropSaturation,
             content = content,
         )
     }

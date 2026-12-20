@@ -109,6 +109,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -156,8 +157,8 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
@@ -446,10 +447,10 @@ enum class IosGlassMaterial { Clear, Tinted, Frosted }
 
 // Halus preset: clearer optical refraction and calm Fresnel rim on pure OLED #000000.
 object IosGlassDefaults {
-    val ClearBlur: Dp = 2.5.dp
-    val TintedBlur: Dp = 2.5.dp
+    val ClearBlur: Dp = 3.dp
+    val TintedBlur: Dp = 8.dp
     val CardBlur: Dp = 3.dp
-    val MenuBlur: Dp = 5.5.dp
+    val MenuBlur: Dp = 3.dp
     val PaneBlur: Dp = 10.dp
     const val ClearTintLight = 0.10f
     const val ClearTintDark = 0.045f
@@ -480,6 +481,9 @@ private fun Modifier.kyantGlassSurface(
     elevatedShadow: Boolean = false,
     chromatic: Boolean = true,
     forceChromatic: Boolean = false,
+    backdropBrightness: Float? = null,
+    backdropContrast: Float? = null,
+    backdropSaturation: Float? = null,
     exportedBackdrop: LayerBackdrop? = null,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
@@ -542,12 +546,33 @@ private fun Modifier.kyantGlassSurface(
     // Clear glass on dark: a thin dark veil keeps glyphs legible over bright content (photos)
     // while keeping pure OLED black calm and transparent.
     val darkVeilAlpha = if (isClear && isDark) 0.08f else 0f
+    val fxBrightness = backdropBrightness ?: when {
+        isClear && isDark -> 0.035f
+        isClear -> -0.02f
+        isFrosted && isDark -> -0.04f
+        isFrosted -> 0.03f
+        else -> 0f
+    }
+    val fxContrast = backdropContrast ?: when {
+        isClear && isDark -> 1.12f
+        isClear -> 1.04f
+        isFrosted -> 0.88f
+        else -> 0.96f
+    }
+    val fxSaturation = backdropSaturation ?: when {
+        isClear -> 1.45f
+        else -> 1.25f
+    }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            vibrancy()
-            if (blurPx > 0f) blur(blurPx)
+            colorControls(
+                brightness = fxBrightness,
+                contrast = fxContrast,
+                saturation = fxSaturation,
+            )
+            if (blurPx > 0f) blur(blurPx, TileMode.Mirror)
             lens(
                 refractionHeight = refH * lensScale,
                 refractionAmount = refA * lensScale,
@@ -627,6 +652,9 @@ fun IosSurfaceCard(
     refractionHeightDp: Dp = 16.dp,
     refractionAmountDp: Dp = 32.dp,
     forceChromatic: Boolean = false,
+    backdropBrightness: Float? = null,
+    backdropContrast: Float? = null,
+    backdropSaturation: Float? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = NotesTheme.colors
@@ -647,6 +675,9 @@ fun IosSurfaceCard(
         refractionAmountDp = refractionAmountDp,
         elevatedShadow = elevatedShadow,
         forceChromatic = forceChromatic,
+        backdropBrightness = backdropBrightness,
+        backdropContrast = backdropContrast,
+        backdropSaturation = backdropSaturation,
         exportedBackdrop = panelLayer,
     )
     if (panelLayer != null) {
@@ -1395,6 +1426,7 @@ fun IosTextInput(
     focusRequester: FocusRequester? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    reserveErrorSpace: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -1474,16 +1506,37 @@ fun IosTextInput(
             }
             if (trailing != null) trailing()
         }
-        AnimatedVisibility(
-            visible = !errorMessage.isNullOrBlank(),
-            enter = fadeIn(IosMotion.fastFade(reducedMotion)) + expandVertically(IosMotion.standardSpring(reducedMotion)),
-            exit = fadeOut(IosMotion.fastExit(reducedMotion)) + shrinkVertically(IosMotion.fastExit(reducedMotion)),
-        ) {
-            BasicText(
-                text = errorMessage.orEmpty(),
-                style = TextStyle(color = colors.destructiveRed, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+        if (reserveErrorSpace) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(18.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !errorMessage.isNullOrBlank(),
+                    enter = fadeIn(IosMotion.fastFade(reducedMotion)),
+                    exit = fadeOut(IosMotion.fastExit(reducedMotion)),
+                ) {
+                    BasicText(
+                        text = errorMessage.orEmpty(),
+                        style = TextStyle(color = colors.destructiveRed, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+        } else {
+            AnimatedVisibility(
+                visible = !errorMessage.isNullOrBlank(),
+                enter = fadeIn(IosMotion.fastFade(reducedMotion)) + expandVertically(IosMotion.standardSpring(reducedMotion)),
+                exit = fadeOut(IosMotion.fastExit(reducedMotion)) + shrinkVertically(IosMotion.fastExit(reducedMotion)),
+            ) {
+                BasicText(
+                    text = errorMessage.orEmpty(),
+                    style = TextStyle(color = colors.destructiveRed, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
         }
     }
 }
@@ -2076,6 +2129,9 @@ fun IosContextMenu(
                     refractionHeightDp = 10.dp,
                     refractionAmountDp = 14.dp,
                     forceChromatic = true,
+                    backdropBrightness = 0.15f,
+                    backdropContrast = 1.25f,
+                    backdropSaturation = 1.00f,
                 ) {
                     val lightAngle = LocalGlassLightAngle.current
                     val sweepAlpha = if (reducedMotion) 0f else ((1f - (clampedT - 0.15f).coerceAtLeast(0f)) * clampedT * 0.24f).coerceIn(0f, 0.16f)
@@ -2131,6 +2187,9 @@ fun IosContextMenu(
             refractionHeightDp = 10.dp,
             refractionAmountDp = 14.dp,
             forceChromatic = true,
+            backdropBrightness = 0.15f,
+            backdropContrast = 1.25f,
+            backdropSaturation = 1.00f,
         ) {
             Column(
                 modifier = Modifier.padding(vertical = 6.dp),
