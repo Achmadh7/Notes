@@ -2,6 +2,7 @@ package com.notedpad.app.data.repository
 
 import com.notedpad.app.data.local.NoteStorage
 import com.notedpad.app.data.local.SqliteNotesStorage
+import com.notedpad.app.data.local.collectDescendantFolderIds
 import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
@@ -11,11 +12,12 @@ import com.notedpad.app.data.model.SmartFolderMatcher
 import com.notedpad.app.data.model.SmartFolderRule
 import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.data.model.TagWithCount
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,14 +25,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
 import java.util.UUID
 
 class NotesRepository(
     private val storage: NoteStorage,
     private val clock: () -> Long = { System.currentTimeMillis() },
     ioDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val mediaDirectory: File? = null,
+    private val deleteMediaFile: (String) -> Unit = { path -> runCatching { File(path).delete() } },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val isImmediate = ioDispatcher == Dispatchers.Main.immediate
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val writeDispatcher: CoroutineDispatcher =
+        if (isImmediate) ioDispatcher else ioDispatcher.limitedParallelism(1)
+    private val initialLoadComplete = CompletableDeferred<Unit>()
 
     private val _folders = MutableStateFlow<List<Folder>>(emptyList())
     val folders: StateFlow<List<Folder>> = _folders.asStateFlow()
@@ -71,28 +82,48 @@ class NotesRepository(
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     init {
-        if (ioDispatcher == Dispatchers.Main.immediate) {
-            refreshAndPurgeExpired()
-        } else {
-            scope.launch(ioDispatcher) {
+        if (isImmediate) {
+            try {
                 refreshAndPurgeExpired()
+            } finally {
+                initialLoadComplete.complete(Unit)
+            }
+        } else {
+            scope.launch(writeDispatcher) {
+                try {
+                    refreshAndPurgeExpired()
+                } finally {
+                    initialLoadComplete.complete(Unit)
+                }
             }
         }
     }
 
+    suspend fun awaitLoaded() {
+        initialLoadComplete.await()
+    }
+
     fun refreshAndPurgeExpired() {
         val now = clock()
-        val loadedFolders = storage.loadFolders()
-        val loadedNotes = storage.loadNotes()
-        val expiredIds = loadedNotes
+        val loadedFolders = sortFolders(storage.loadFolders())
+        val loadedNotes = sortNotes(storage.loadNotes())
+        val expiredNotes = loadedNotes
             .filter { it.deletedAt != null && (now - it.deletedAt) >= THIRTY_DAYS_MS }
-            .map { it.id }
+        val expiredIds = expiredNotes.map { it.id }.toSet()
 
         if (expiredIds.isNotEmpty()) {
-            storage.deleteNotes(expiredIds)
+            storage.deleteNotes(expiredIds.toList())
         }
+        val remainingNotes = loadedNotes.filterNot { it.id in expiredIds }
+        val candidatePaths = buildSet {
+            addAll(collectMediaPaths(expiredNotes))
+            mediaDirectory?.takeIf { it.isDirectory }?.listFiles()?.forEach { file ->
+                if (file.isFile) add(file.absolutePath)
+            }
+        }
+        purgeUnreferencedPaths(candidatePaths, remainingNotes)
         _folders.value = loadedFolders
-        _notes.value = loadedNotes.filterNot { it.id in expiredIds }
+        _notes.value = remainingNotes
     }
 
     fun createFolder(name: String, parentId: String? = null): Folder? {
@@ -112,8 +143,8 @@ class NotesRepository(
             createdAt = clock(),
             parentId = resolvedParent,
         )
-        storage.upsertFolder(folder)
-        _folders.value = storage.loadFolders()
+        _folders.value = upsertSortedFolder(_folders.value, folder)
+        persist { storage.upsertFolder(folder) }
         return folder
     }
 
@@ -131,8 +162,8 @@ class NotesRepository(
             createdAt = clock(),
             smartRule = rule,
         )
-        storage.upsertFolder(folder)
-        _folders.value = storage.loadFolders()
+        _folders.value = upsertSortedFolder(_folders.value, folder)
+        persist { storage.upsertFolder(folder) }
         return folder
     }
 
@@ -142,22 +173,31 @@ class NotesRepository(
         val existing = _folders.value.firstOrNull { it.id == folderId } ?: return
         if (existing.isSystem) return
         val updated = existing.copy(name = trimmed)
-        storage.upsertFolder(updated)
-        _folders.value = storage.loadFolders()
+        _folders.value = upsertSortedFolder(_folders.value, updated)
+        persist { storage.upsertFolder(updated) }
     }
 
     fun deleteFolder(folderId: String) {
         val existing = _folders.value.firstOrNull { it.id == folderId } ?: return
         if (existing.isSystem) return
         if (existing.isSmart) {
-            storage.deleteFolder(folderId)
-            _folders.value = storage.loadFolders()
+            _folders.value = _folders.value.filterNot { it.id == folderId }
+            persist { storage.deleteFolder(folderId) }
             return
         }
         val now = clock()
-        storage.deleteFolderAndTrashNotes(folderId, now)
-        _folders.value = storage.loadFolders()
-        _notes.value = storage.loadNotes()
+        val targetIds = collectDescendantFolderIds(folderId, _folders.value)
+        _folders.value = _folders.value.filterNot { it.id in targetIds }
+        _notes.value = sortNotes(
+            _notes.value.map { note ->
+                if (note.folderId in targetIds && note.deletedAt == null) {
+                    note.copy(deletedAt = now, isPinned = false, updatedAt = now)
+                } else {
+                    note
+                }
+            },
+        )
+        persist { storage.deleteFolderAndTrashNotes(folderId, now) }
     }
 
     fun createNoteWithBlocks(folderId: String = "", blocks: List<NoteBlock>): Note {
@@ -177,8 +217,8 @@ class NotesRepository(
             updatedAt = now,
             deletedAt = null,
         )
-        storage.upsertNote(note)
-        _notes.value = storage.loadNotes()
+        _notes.value = upsertSortedNote(_notes.value, note)
+        persist { storage.upsertNote(note) }
         return note
     }
 
@@ -186,39 +226,41 @@ class NotesRepository(
 
     fun saveNote(note: Note) {
         if (note.isEffectivelyEmpty() && note.deletedAt == null) {
-            storage.deleteNote(note.id)
+            _notes.value = _notes.value.filterNot { it.id == note.id }
+            persist { storage.deleteNote(note.id) }
         } else {
             val updated = note.copy(updatedAt = clock())
-            storage.upsertNote(updated)
+            _notes.value = upsertSortedNote(_notes.value, updated)
+            persist { storage.upsertNote(updated) }
         }
-        _notes.value = storage.loadNotes()
     }
 
     fun togglePin(noteId: String) {
         val note = _notes.value.firstOrNull { it.id == noteId } ?: return
         if (note.deletedAt != null) return
-        storage.upsertNote(note.copy(isPinned = !note.isPinned))
-        _notes.value = storage.loadNotes()
+        val updated = note.copy(isPinned = !note.isPinned)
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
     }
 
     fun setNoteLocked(noteId: String, locked: Boolean) {
         val note = _notes.value.firstOrNull { it.id == noteId } ?: return
         if (note.deletedAt != null) return
-        storage.upsertNote(note.copy(isLocked = locked))
-        _notes.value = storage.loadNotes()
+        val updated = note.copy(isLocked = locked)
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
     }
 
     fun moveNote(noteId: String, targetFolderId: String) {
         val note = _notes.value.firstOrNull { it.id == noteId } ?: return
         val resolvedFolder = resolveWritableFolderId(targetFolderId)
-        storage.upsertNote(
-            note.copy(
-                folderId = resolvedFolder,
-                deletedAt = null,
-                updatedAt = clock(),
-            ),
+        val updated = note.copy(
+            folderId = resolvedFolder,
+            deletedAt = null,
+            updatedAt = clock(),
         )
-        _notes.value = storage.loadNotes()
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
     }
 
     fun duplicateNote(noteId: String): Note? {
@@ -235,22 +277,29 @@ class NotesRepository(
                     is NoteBlock.TextBlock -> block.copy(id = UUID.randomUUID().toString())
                     is NoteBlock.ChecklistBlock -> block.copy(id = UUID.randomUUID().toString())
                     is NoteBlock.TableBlock -> block.copy(id = UUID.randomUUID().toString())
-                    is NoteBlock.ImageBlock -> block.copy(id = UUID.randomUUID().toString())
+                    is NoteBlock.ImageBlock -> block.copy(
+                        id = UUID.randomUUID().toString(),
+                        filePath = copyMediaFileIfPresent(block.filePath),
+                    )
                     is NoteBlock.SketchBlock -> block.copy(id = UUID.randomUUID().toString())
-                    is NoteBlock.AudioBlock -> block.copy(id = UUID.randomUUID().toString())
+                    is NoteBlock.AudioBlock -> block.copy(
+                        id = UUID.randomUUID().toString(),
+                        filePath = copyMediaFileIfPresent(block.filePath),
+                    )
                 }
             },
         )
-        storage.upsertNote(copy)
-        _notes.value = storage.loadNotes()
+        _notes.value = upsertSortedNote(_notes.value, copy)
+        persist { storage.upsertNote(copy) }
         return copy
     }
 
     fun softDeleteNote(noteId: String) {
         val note = _notes.value.firstOrNull { it.id == noteId } ?: return
         val now = clock()
-        storage.upsertNote(note.copy(deletedAt = now, isPinned = false, updatedAt = now))
-        _notes.value = storage.loadNotes()
+        val updated = note.copy(deletedAt = now, isPinned = false, updatedAt = now)
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
     }
 
     fun restoreNote(noteId: String) {
@@ -259,19 +308,32 @@ class NotesRepository(
             it.id == note.folderId && !it.isSmart && it.systemType != SystemFolderType.RECENTLY_DELETED
         }
         val targetFolder = if (folderExists) note.folderId else SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID
-        storage.upsertNote(note.copy(folderId = targetFolder, deletedAt = null, updatedAt = clock()))
-        _notes.value = storage.loadNotes()
+        val updated = note.copy(folderId = targetFolder, deletedAt = null, updatedAt = clock())
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
     }
 
     fun deleteNotePermanently(noteId: String) {
-        storage.deleteNote(noteId)
-        _notes.value = storage.loadNotes()
+        val removed = _notes.value.filter { it.id == noteId }
+        val remaining = _notes.value.filterNot { it.id == noteId }
+        val candidatePaths = collectMediaPaths(removed)
+        _notes.value = remaining
+        persist {
+            storage.deleteNote(noteId)
+            purgeUnreferencedPaths(candidatePaths, remaining)
+        }
     }
 
     fun emptyTrash() {
-        val trashedIds = _notes.value.filter { it.deletedAt != null }.map { it.id }
-        storage.deleteNotes(trashedIds)
-        _notes.value = storage.loadNotes()
+        val trashedNotes = _notes.value.filter { it.deletedAt != null }
+        val trashedIds = trashedNotes.map { it.id }
+        val remaining = _notes.value.filter { it.deletedAt == null }
+        val candidatePaths = collectMediaPaths(trashedNotes)
+        _notes.value = remaining
+        persist {
+            storage.deleteNotes(trashedIds)
+            purgeUnreferencedPaths(candidatePaths, remaining)
+        }
     }
 
     fun toggleChecklistItem(noteId: String, blockId: String) {
@@ -283,8 +345,63 @@ class NotesRepository(
                 block
             }
         }
-        storage.upsertNote(note.copy(blocks = updatedBlocks, updatedAt = clock()))
-        _notes.value = storage.loadNotes()
+        val updated = note.copy(blocks = updatedBlocks, updatedAt = clock())
+        _notes.value = upsertSortedNote(_notes.value, updated)
+        persist { storage.upsertNote(updated) }
+    }
+
+    private fun persist(block: () -> Unit) {
+        if (isImmediate) {
+            block()
+        } else {
+            scope.launch(writeDispatcher) { block() }
+        }
+    }
+
+    private fun sortFolders(folders: List<Folder>): List<Folder> =
+        folders.sortedWith(compareBy<Folder>({ it.sortOrder }, { it.createdAt }))
+
+    private fun sortNotes(notes: List<Note>): List<Note> =
+        notes.sortedByDescending { it.updatedAt }
+
+    private fun upsertSortedFolder(list: List<Folder>, folder: Folder): List<Folder> =
+        sortFolders(list.filterNot { it.id == folder.id } + folder)
+
+    private fun upsertSortedNote(list: List<Note>, note: Note): List<Note> =
+        sortNotes(list.filterNot { it.id == note.id } + note)
+
+    private fun copyMediaFileIfPresent(path: String): String {
+        if (path.isBlank()) return path
+        val src = File(path)
+        if (!src.isFile) return path
+        val ext = src.extension.takeIf { it.isNotBlank() }?.let { ".$it" }.orEmpty()
+        val dest = File(src.parentFile ?: return path, "dup_${UUID.randomUUID()}$ext")
+        return runCatching {
+            src.copyTo(dest, overwrite = false)
+            dest.absolutePath
+        }.getOrDefault(path)
+    }
+
+    private fun collectMediaPaths(notes: List<Note>): Set<String> = buildSet {
+        for (note in notes) {
+            for (block in note.blocks) {
+                when (block) {
+                    is NoteBlock.ImageBlock -> if (block.filePath.isNotBlank()) add(block.filePath)
+                    is NoteBlock.AudioBlock -> if (block.filePath.isNotBlank()) add(block.filePath)
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private fun purgeUnreferencedPaths(candidatePaths: Set<String>, remainingNotes: List<Note>) {
+        if (candidatePaths.isEmpty()) return
+        val referenced = collectMediaPaths(remainingNotes)
+        for (path in candidatePaths) {
+            if (path !in referenced) {
+                deleteMediaFile(path)
+            }
+        }
     }
 
     fun getNote(noteId: String): Note? = _notes.value.firstOrNull { it.id == noteId }

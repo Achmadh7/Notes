@@ -104,7 +104,7 @@ fun IosGroupedCard(
             .background(colors.groupedCard)
             .then(
                 if (colors.isDark) {
-                    Modifier.glassSpecularBorder(IosShapes.Card, width = 0.5.dp, peakAlpha = 0.16f, backAlpha = 0.09f, baseAlpha = 0.04f)
+                    Modifier.border(0.5.dp, colors.galleryCardBorder, IosShapes.Card)
                 } else {
                     Modifier
                 },

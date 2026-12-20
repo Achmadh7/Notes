@@ -456,37 +456,6 @@ object NotesIcons {
         }
     }
 
-    val GridView: ImageVector by lazy {
-        vector("GridView") {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.8f,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(4f, 4f)
-                horizontalLineTo(10f)
-                verticalLineTo(10f)
-                horizontalLineTo(4f)
-                close()
-                moveTo(14f, 4f)
-                horizontalLineTo(20f)
-                verticalLineTo(10f)
-                horizontalLineTo(14f)
-                close()
-                moveTo(4f, 14f)
-                horizontalLineTo(10f)
-                verticalLineTo(20f)
-                horizontalLineTo(4f)
-                close()
-                moveTo(14f, 14f)
-                horizontalLineTo(20f)
-                verticalLineTo(20f)
-                horizontalLineTo(14f)
-                close()
-            }
-        }
-    }
-
     val ListView: ImageVector by lazy {
         vector("ListView") {
             path(
@@ -748,26 +717,6 @@ object NotesIcons {
                 horizontalLineTo(9.5f)
                 moveTo(14.5f, 13f)
                 horizontalLineTo(15.2f)
-            }
-        }
-    }
-
-    val Tag: ImageVector by lazy {
-        vector("Tag") {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.85f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(10f, 4.5f)
-                lineTo(7.8f, 19.5f)
-                moveTo(16.2f, 4.5f)
-                lineTo(14f, 19.5f)
-                moveTo(4.5f, 9.5f)
-                horizontalLineTo(19.5f)
-                moveTo(3.8f, 14.5f)
-                horizontalLineTo(18.8f)
             }
         }
     }

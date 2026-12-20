@@ -11,8 +11,11 @@ import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.data.model.TimeBucket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -159,5 +162,54 @@ class NotesRepositoryTest {
         assertTrue(md.contains("- [x] Passport"))
         assertTrue(md.contains("- [ ] Charger"))
         assertFalse(md.endsWith("\n"))
+    }
+
+    @Test
+    fun `permanent delete only removes unreferenced media files`() {
+        val deletedPaths = mutableListOf<String>()
+        val orig = Note(
+            id = "orig",
+            folderId = SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID,
+            blocks = listOf(
+                NoteBlock.ImageBlock(filePath = "/app/note_media/shared.jpg"),
+                NoteBlock.AudioBlock(filePath = "/app/note_media/only_orig.m4a", durationMs = 2000L),
+            ),
+            updatedAt = now,
+        )
+        val repo = NotesRepository(
+            storage = InMemoryNoteStorage(baseFolders(), listOf(orig)),
+            clock = { now },
+            deleteMediaFile = { deletedPaths += it },
+        )
+
+        val copy = repo.duplicateNote(orig.id)!!
+        repo.saveNote(copy.copy(blocks = listOf(copy.blocks.first())))
+        repo.deleteNotePermanently(orig.id)
+
+        assertFalse("/app/note_media/shared.jpg" in deletedPaths)
+        assertTrue("/app/note_media/only_orig.m4a" in deletedPaths)
+
+        repo.deleteNotePermanently(copy.id)
+        assertTrue("/app/note_media/shared.jpg" in deletedPaths)
+    }
+
+    @Test
+    fun `awaitLoaded waits for async initial load before routing`() = runTest {
+        val ioDispatcher = StandardTestDispatcher(testScheduler)
+        val savedNote = Note(
+            id = "widget_note",
+            folderId = SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID,
+            blocks = listOf(NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Saved")),
+        )
+        val repo = NotesRepository(
+            storage = InMemoryNoteStorage(baseFolders(), listOf(savedNote)),
+            clock = { now },
+            ioDispatcher = ioDispatcher,
+        )
+
+        assertNull(repo.getNote("widget_note"))
+        advanceUntilIdle()
+        repo.awaitLoaded()
+        assertNotNull(repo.getNote("widget_note"))
     }
 }

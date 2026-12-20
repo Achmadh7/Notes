@@ -55,6 +55,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -102,14 +103,12 @@ import com.notedpad.app.ui.components.IosSearchLayerOption
 import com.notedpad.app.ui.components.IosSearchPillContent
 import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosShapes
-import com.notedpad.app.ui.components.IosSurfaceCard
 import com.notedpad.app.ui.components.IosSwipeConfirmBar
 import com.notedpad.app.ui.components.IosToastKind
 import com.notedpad.app.ui.components.LocalAppBackdrop
 import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.MoveFolderDialog
 import com.notedpad.app.ui.components.ScrollEdgeFadeMask
-import com.notedpad.app.ui.components.glassSpecularBorder
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.components.rememberIosToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
@@ -129,11 +128,18 @@ fun NotesListScreen(
     viewModel: NotesListViewModel,
     onBack: () -> Unit,
     onOpenNote: (noteId: String) -> Unit,
+    initialOpenSearch: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = NotesTheme.colors
     val typography = NotesTheme.typography
     val context = LocalContext.current
+
+    LaunchedEffect(initialOpenSearch) {
+        if (initialOpenSearch) {
+            viewModel.setSearchActive(true)
+        }
+    }
 
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -310,13 +316,7 @@ fun NotesListScreen(
                             .padding(bottom = 14.dp)
                             .clip(IosShapes.Control)
                             .background(colors.groupedCard)
-                            .then(
-                                if (colors.isDark) {
-                                    Modifier.glassSpecularBorder(IosShapes.Control, width = 0.75.dp, peakAlpha = 0.18f, backAlpha = 0.10f, baseAlpha = 0.05f)
-                                } else {
-                                    Modifier.border(0.75.dp, colors.separator.copy(alpha = 0.35f), IosShapes.Control)
-                                },
-                            ),
+                            .border(0.75.dp, colors.galleryCardBorder, IosShapes.Control),
                     ) {
                         BasicText(
                             text = "Notes are permanently deleted after 30 days. Swipe left on a note to Recover or Delete.",
@@ -329,21 +329,54 @@ fun NotesListScreen(
 
             if (state.sections.isEmpty()) {
                 item(key = "empty_notes") {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .animateItem()
                             .fillMaxWidth()
-                            .padding(vertical = 64.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(horizontal = 24.dp, vertical = 56.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         BasicText(
                             text = when {
                                 state.isSearchActive -> "No matching notes"
-                                state.isTrash -> "No Recently Deleted notes"
-                                else -> "No Notes"
+                                state.isTrash -> "Trash is empty"
+                                else -> "This folder is empty"
                             },
-                            style = typography.headline.copy(color = colors.labelSecondary),
+                            style = typography.headline.copy(color = colors.labelPrimary),
                         )
+                        BasicText(
+                            text = when {
+                                state.isSearchActive -> "Try a different keyword or clear the active filter."
+                                state.isTrash -> "Deleted notes stay here for 30 days before removal."
+                                else -> "Create a note or checklist to start writing."
+                            },
+                            style = typography.footnote.copy(
+                                color = colors.labelSecondary,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+                        if (!state.isSearchActive && !state.isTrash) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            IosPillButton(
+                                onClick = {
+                                    val created = viewModel.createNewNote()
+                                    onOpenNote(created.id)
+                                },
+                                modifier = Modifier.height(44.dp),
+                                shape = IosShapes.Pill,
+                                containerColor = colors.accentGold,
+                            ) {
+                                BasicText(
+                                    text = "New Note",
+                                    style = typography.headline.copy(
+                                        color = Color.Black,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -483,7 +516,6 @@ fun NotesListScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
-        // Top Floating Navigation Bar
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -558,22 +590,13 @@ fun NotesListScreen(
                         fadeOut(titleFade)
                 },
             ) {
-                IosSurfaceCard(
-                    modifier = Modifier.height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = state.headerTitle,
-                            style = typography.headline.copy(color = colors.labelPrimary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                BasicText(
+                    text = state.headerTitle,
+                    style = typography.headline.copy(color = colors.labelPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
 
             AnimatedContent(
@@ -654,16 +677,7 @@ fun NotesListScreen(
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .height(6.dp)
-                                .background(
-                                    if (colors.isDark) Color.White.copy(alpha = 0.06f)
-                                    else Color.Black.copy(alpha = 0.05f),
-                                ),
-                        )
+                        IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
 
                         BasicText(
                             text = "SORT BY",
@@ -1156,6 +1170,7 @@ fun NotesListScreen(
             biometricAvailable = biometricAvailable,
             biometricEnabled = state.biometricEnabled,
             onVerifyPin = viewModel::verifyPasscode,
+            getLockoutSeconds = viewModel::lockoutRemainingSeconds,
             onSetupComplete = { pin, enableBio ->
                 viewModel.setupPasscodeAndLock(activePinTarget.id, pin, enableBio)
                 pinDialogMode = null
@@ -1238,9 +1253,7 @@ private fun SwipeableNoteRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(0.dp)),
     ) {
-        // Revealed iOS swipe action buttons behind the row.
-        // Hidden at rest: during the open/close morph the card is drawn in the shared-transition
-        // overlay, which would otherwise expose these colored buttons in its place.
+        // Hidden at offsetX == 0 so colored swipe tiles never bleed beneath translucent glass rows.
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -1306,15 +1319,11 @@ private fun SwipeableNoteRow(
             }
         }
 
-        // Foreground Note Card Row
         Row(
             modifier = Modifier
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                 .fillMaxWidth()
                 .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-                .iosSharedBounds("note_card_${note.id}")
-                // Own clip so the card keeps its corners while drawn in the morph overlay,
-                // where the parent IosGroupedCard clip no longer applies.
                 .clip(rowShape)
                 .background(colors.groupedCard)
                 .pointerInput(isSelecting, maxSwipePx, reducedMotion) {
@@ -1474,19 +1483,12 @@ private fun NoteGalleryCard(
                 .fillMaxWidth()
                 .aspectRatio(0.84f)
                 .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-                .iosSharedBounds("note_card_${note.id}")
                 .clip(IosShapes.Card)
                 .background(colors.groupedCard)
-                .then(
-                    if (!isSelected && colors.isDark) {
-                        Modifier.glassSpecularBorder(IosShapes.Card, width = 0.65.dp, peakAlpha = 0.20f, backAlpha = 0.11f, baseAlpha = 0.05f)
-                    } else {
-                        Modifier.border(
-                            width = cardBorderWidth,
-                            color = cardBorderColor,
-                            shape = IosShapes.Card,
-                        )
-                    },
+                .border(
+                    width = cardBorderWidth,
+                    color = cardBorderColor,
+                    shape = IosShapes.Card,
                 )
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(12.dp),

@@ -13,8 +13,8 @@ Android note-taking app written in Kotlin and Jetpack Compose, modeled after App
 - Inline sketches with pen, highlighter, eraser, custom color picker, undo/redo across strokes and erases, straight-line snapping, and pinch zoom up to 3x.
 - Camera document capture through the system camera and `FileProvider`, with a contrast filter applied when saving (no OCR yet).
 - Android share target (`ACTION_SEND` for plain text and images), launcher shortcuts (`New Note` and `Search`), and a resizable home screen widget showing up to 4 pinned or recent notes.
-- Passcode and biometric note lock (`USE_BIOMETRIC`). Locked notes re-lock when the app moves to the background.
-- Recently Deleted keeps removed notes for 30 days, with a slide-to-confirm empty trash bar and undo toasts.
+- Passcode and biometric note lock (`USE_BIOMETRIC`). Locked notes re-lock when the app moves to the background, five failed PIN guesses trigger a 30-second cooldown, and `android:allowBackup="false"` keeps notes and lock preferences out of Android backups.
+- Recently Deleted keeps removed notes for 30 days, with a slide-to-confirm empty trash bar and undo toasts. Unreferenced photo and audio files are removed on permanent delete, empty trash, and expired startup cleanup.
 - Search with filter droplets (`All`, `Pinned`, `Checklists`) that appear when the search field is empty and collapse while typing.
 - List and gallery views sorted by date edited, date created, or title.
 - Light, OLED dark (`#000000`), and system reduced-motion support.
@@ -52,6 +52,8 @@ app/src/main/kotlin/com/notedpad/app/
     └── widget/       # Home screen AppWidgetProvider
 ```
 
+See [docs/architecture.md](docs/architecture.md) for how state, storage writes, and navigation fit together.
+
 ## Glass rendering and compatibility
 
 Floating controls use `kyant0:backdrop:2.0.1` for blur and refraction on Android 12+ (API 31+). On Android 13+ (API 33+), an AGSL rim shader shifts the edge highlight as you tilt the device, pausing when the app stops or reduced motion is on. Older Android versions fall back to a static gradient rim and higher surface opacity.
@@ -73,7 +75,7 @@ cd Notes
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-Windows helper scripts are included: `build_debug.bat` and `build_release.bat`.
+Two helper scripts sit at the repo root for Windows: `build_debug.bat` and `build_release.bat`. Release builds turn on R8 code and resource shrinking with rules in `app/proguard-rules.pro`.
 
 Unit tests cover note features, repository persistence, note locking, and the editor engine under `app/src/test/kotlin/com/notedpad/app/`.
 

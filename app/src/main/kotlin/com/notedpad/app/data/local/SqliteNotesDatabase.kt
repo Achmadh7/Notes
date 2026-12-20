@@ -67,7 +67,7 @@ class InMemoryNoteStorage(
     }
 }
 
-private fun collectDescendantFolderIds(rootId: String, allFolders: Collection<Folder>): Set<String> {
+internal fun collectDescendantFolderIds(rootId: String, allFolders: Collection<Folder>): Set<String> {
     val result = linkedSetOf(rootId)
     var added = true
     while (added) {

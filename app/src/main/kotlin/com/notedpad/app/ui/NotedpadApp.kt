@@ -7,10 +7,9 @@ import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.ui.editor.NoteMediaStorage
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.navigation.NavBackStackEntry
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -59,11 +58,12 @@ import com.notedpad.app.ui.theme.NotesTheme
 
 private object Routes {
     const val FOLDERS = "folders"
-    const val NOTES_LIST = "notes/{folderId}"
+    const val NOTES_LIST = "notes/{folderId}?openSearch={openSearch}"
     const val TAG_NOTES = "tags/{tag}"
     const val EDITOR = "editor/{noteId}"
 
-    fun notesList(folderId: String) = "notes/$folderId"
+    fun notesList(folderId: String, openSearch: Boolean = false) =
+        "notes/$folderId?openSearch=$openSearch"
     fun tagNotes(tag: String) = "tags/$tag"
     fun editor(noteId: String) = "editor/$noteId"
 }
@@ -89,6 +89,7 @@ fun NotedpadApp(
     val reducedMotion = NotesTheme.reducedMotion
     LaunchedEffect(launchAction) {
         val action = launchAction ?: return@LaunchedEffect
+        repository.awaitLoaded()
         when (action) {
             AppLaunchAction.NewNote -> {
                 val created = repository.createNote("")
@@ -98,7 +99,7 @@ fun NotedpadApp(
                 val allId = repository.folders.value
                     .firstOrNull { it.systemType == SystemFolderType.ALL_NOTES }?.id
                 if (allId != null) {
-                    navController.navigate(Routes.notesList(allId))
+                    navController.navigate(Routes.notesList(allId, openSearch = true))
                 }
             }
             is AppLaunchAction.OpenNote -> {
@@ -138,9 +139,9 @@ fun NotedpadApp(
         onLaunchActionConsumed()
     }
     val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = IosMotion.EaseOut)
-    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 220, easing = IosMotion.EaseOut)
-    val pushSlide = IosMotion.standardSpring<IntOffset>(reducedMotion)
-    val pushDim = tween<Float>(durationMillis = 320, easing = IosMotion.EaseOut)
+    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 150, easing = IosMotion.EaseOut)
+    val pushSlide = if (reducedMotion) tween<IntOffset>(durationMillis = 120) else spring(dampingRatio = 1.0f, stiffness = 440f)
+    val pushDim = tween<Float>(durationMillis = 250, easing = IosMotion.EaseOut)
     val overlayController = remember { IosOverlayController() }
     val toastController = rememberIosToastController()
     val colors = NotesTheme.colors
@@ -164,35 +165,34 @@ fun NotedpadApp(
             IosAppLaunchContainer(reducedMotion = reducedMotion) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalAppSharedTransition provides this@SharedTransitionLayout) {
-                // iOS-style push between list screens: the new page slides in from the trailing edge
-                // over the old one, which drifts a quarter left and dims. Hops into or out of the editor
-                // keep the plain fade because the note card already morphs into the page there.
+                // Unified iOS-style push/pop across Folders, NotesList, and NoteEditor:
+                // incoming page slides in from trailing edge; previous page drifts -25% left and dims.
                 NavHost(
             navController = navController,
             startDestination = Routes.FOLDERS,
             enterTransition = {
-                if (reducedMotion || touchesEditor()) {
+                if (reducedMotion) {
                     fadeIn(enterFade)
                 } else {
                     slideInHorizontally(pushSlide) { it } + fadeIn(enterFade)
                 }
             },
             exitTransition = {
-                if (reducedMotion || touchesEditor()) {
+                if (reducedMotion) {
                     fadeOut(exitFade, targetAlpha = 0f)
                 } else {
                     slideOutHorizontally(pushSlide) { -it / 4 } + fadeOut(pushDim, targetAlpha = 0.5f)
                 }
             },
             popEnterTransition = {
-                if (reducedMotion || touchesEditor()) {
+                if (reducedMotion) {
                     fadeIn(enterFade)
                 } else {
                     slideInHorizontally(pushSlide) { -it / 4 } + fadeIn(pushDim, initialAlpha = 0.5f)
                 }
             },
             popExitTransition = {
-                if (reducedMotion || touchesEditor()) {
+                if (reducedMotion) {
                     fadeOut(exitFade, targetAlpha = 0f)
                 } else {
                     slideOutHorizontally(pushSlide) { it }
@@ -246,9 +246,16 @@ fun NotedpadApp(
 
             composable(
                 route = Routes.NOTES_LIST,
-                arguments = listOf(navArgument("folderId") { type = NavType.StringType }),
+                arguments = listOf(
+                    navArgument("folderId") { type = NavType.StringType },
+                    navArgument("openSearch") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
             ) { backStackEntry ->
                 val folderId = backStackEntry.arguments?.getString("folderId").orEmpty()
+                val openSearch = backStackEntry.arguments?.getBoolean("openSearch") ?: false
                 val vm: NotesListViewModel = viewModel(
                     key = "notes_vm_$folderId",
                     factory = NotesListViewModel.Factory(folderId, repository, lockManager),
@@ -256,6 +263,7 @@ fun NotedpadApp(
                 CompositionLocalProvider(LocalAppAnimatedVisibility provides this@composable) {
                 NotesListScreen(
                     viewModel = vm,
+                    initialOpenSearch = openSearch,
                     onBack = { navController.popBackStack() },
                     onOpenNote = { noteId ->
                         navController.navigate(Routes.editor(noteId))
@@ -305,7 +313,3 @@ fun NotedpadApp(
     }
     }
 }
-
-/** True when either side of a navigation transition is the note editor. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.touchesEditor(): Boolean =
-    initialState.destination.route == Routes.EDITOR || targetState.destination.route == Routes.EDITOR

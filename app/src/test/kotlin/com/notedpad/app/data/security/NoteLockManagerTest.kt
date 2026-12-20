@@ -100,4 +100,25 @@ class NoteLockManagerTest {
         // Once unlocked in session, body becomes searchable
         assertEquals(listOf("secret"), repo.searchNotes("TopSecretRecoveryCode", SearchFilter.ALL, setOf("secret")).map { it.id })
     }
+
+    @Test
+    fun `five failed pin attempts enforce 30 second lockout`() {
+        var fakeTime = 1_000L
+        val mgr = NoteLockManager(InMemoryPasscodeStore(), clock = { fakeTime })
+        mgr.setPasscode("2580", enableBiometric = false)
+
+        repeat(4) {
+            assertFalse(mgr.verifyPasscode("0000"))
+            assertEquals(0, mgr.lockoutRemainingSeconds())
+        }
+        assertFalse(mgr.verifyPasscode("0000"))
+        assertEquals(30, mgr.lockoutRemainingSeconds())
+
+        // Correct PIN is rejected while locked out
+        assertFalse(mgr.verifyPasscode("2580"))
+
+        fakeTime += 30_000L
+        assertEquals(0, mgr.lockoutRemainingSeconds())
+        assertTrue(mgr.verifyPasscode("2580"))
+    }
 }

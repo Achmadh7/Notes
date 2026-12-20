@@ -111,13 +111,11 @@ import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosSelectDropdown
 import com.notedpad.app.ui.components.IosSelectOption
 import com.notedpad.app.ui.components.IosShapes
-import com.notedpad.app.ui.components.IosSurfaceCard
 import com.notedpad.app.ui.components.IosTextInput
 import com.notedpad.app.ui.components.IosTextInputDialog
 import com.notedpad.app.ui.components.LocalAppBackdrop
 import com.notedpad.app.ui.components.ScrollEdgeFadeMask
 import com.notedpad.app.ui.components.TactileKey
-import com.notedpad.app.ui.components.glassSpecularBorder
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
@@ -460,22 +458,11 @@ fun FoldersScreen(
                         fadeOut(navFade)
                 },
             ) {
-                IosSurfaceCard(
-                    modifier = Modifier.height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "Folders",
-                            style = typography.headline.copy(color = colors.labelPrimary),
-                        )
-                    }
-                }
+                BasicText(
+                    text = "Folders",
+                    style = typography.headline.copy(color = colors.labelPrimary),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
 
             AnimatedVisibility(
@@ -772,32 +759,35 @@ private fun TagBrowserChip(
     val typography = NotesTheme.typography
     Row(
         modifier = Modifier
-            .clip(IosShapes.Pill)
+            .clip(IosShapes.Control)
             .background(
-                if (colors.isDark) Color(0xFF2C2C30).copy(alpha = 0.72f)
+                if (colors.isDark) Color(0xFF2C2C30).copy(alpha = 0.65f)
                 else Color.Black.copy(alpha = 0.055f),
             )
-            .then(
-                if (colors.isDark) {
-                    Modifier.glassSpecularBorder(IosShapes.Pill, width = 0.75.dp, peakAlpha = 0.24f, backAlpha = 0.14f, baseAlpha = 0.07f)
-                } else {
-                    Modifier.border(0.75.dp, colors.separator.copy(alpha = 0.35f), IosShapes.Pill)
-                },
-            )
+            .border(0.75.dp, colors.galleryCardBorder, IosShapes.Control)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        BasicText(
-            text = "#${item.tag}",
-            style = typography.subheadline.copy(
-                color = colors.accentGold,
-                fontWeight = FontWeight.Medium,
-            ),
-            maxLines = 1,
-            softWrap = false,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                text = "#",
+                style = typography.subheadline.copy(
+                    color = colors.accentGold,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+            BasicText(
+                text = item.tag,
+                style = typography.subheadline.copy(
+                    color = colors.labelPrimary,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
         BasicText(
             text = item.noteCount.toString(),
             style = typography.caption.copy(color = colors.labelSecondary),
@@ -837,7 +827,6 @@ private fun CreateFolderOrSmartDialog(
     var shakeTrigger by remember { mutableIntStateOf(0) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
-    // Liquid Glass Card: tinted glass, dark grey 0.62 on dark (white 0.85 on light), blur 3.
     IosDialogContainer(
         horizontalPadding = 16.dp,
         cardColor = if (colors.isDark) Color(0xFF2C2C30) else Color.White,
@@ -850,7 +839,6 @@ private fun CreateFolderOrSmartDialog(
                 .padding(18.dp)
                 .animateContentSize(IosMotion.standardSpring(NotesTheme.reducedMotion)),
         ) {
-            // Header: icon badge + title.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier

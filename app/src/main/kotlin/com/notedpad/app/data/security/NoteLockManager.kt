@@ -101,6 +101,7 @@ object PinHasher {
 
 class NoteLockManager(
     private val store: PasscodeStore,
+    private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     private val _hasPasscode = MutableStateFlow(store.getSalt() != null && store.getHash() != null)
     val hasPasscode: StateFlow<Boolean> = _hasPasscode.asStateFlow()
@@ -111,6 +112,15 @@ class NoteLockManager(
     private val _unlockedNoteIds = MutableStateFlow<Set<String>>(emptySet())
     val unlockedNoteIds: StateFlow<Set<String>> = _unlockedNoteIds.asStateFlow()
 
+    private var failedAttempts: Int = 0
+    private var lockedOutUntilMs: Long = 0L
+
+    fun lockoutRemainingSeconds(): Int {
+        val remainingMs = lockedOutUntilMs - clock()
+        if (remainingMs <= 0L) return 0
+        return ((remainingMs + 999L) / 1000L).toInt()
+    }
+
     fun setPasscode(pin: String, enableBiometric: Boolean) {
         require(pin.length >= 4) { "Passcode must be at least 4 digits" }
         val salt = PinHasher.generateSalt()
@@ -118,12 +128,27 @@ class NoteLockManager(
         store.saveCredentials(salt, hash, enableBiometric)
         _hasPasscode.value = true
         _biometricEnabled.value = enableBiometric
+        failedAttempts = 0
+        lockedOutUntilMs = 0L
     }
 
     fun verifyPasscode(pin: String): Boolean {
+        val now = clock()
+        if (now < lockedOutUntilMs) return false
         val salt = store.getSalt() ?: return false
         val expected = store.getHash() ?: return false
-        return PinHasher.verify(pin, salt, expected)
+        val ok = PinHasher.verify(pin, salt, expected)
+        if (ok) {
+            failedAttempts = 0
+            lockedOutUntilMs = 0L
+        } else {
+            failedAttempts += 1
+            if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
+                lockedOutUntilMs = now + LOCKOUT_DURATION_MS
+                failedAttempts = 0
+            }
+        }
+        return ok
     }
 
     fun setBiometricEnabled(enabled: Boolean) {
@@ -143,5 +168,10 @@ class NoteLockManager(
 
     fun lockAllSessions() {
         _unlockedNoteIds.value = emptySet()
+    }
+
+    companion object {
+        const val MAX_FAILED_ATTEMPTS = 5
+        const val LOCKOUT_DURATION_MS = 30_000L
     }
 }

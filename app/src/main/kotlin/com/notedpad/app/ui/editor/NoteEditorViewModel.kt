@@ -519,13 +519,6 @@ class NoteEditorEngine(initialNote: Note) {
         currentNote = currentNote.copy(blocks = mutable)
     }
 
-    fun appendChecklistItem(): String {
-        pushUndoSnapshot()
-        val newBlock = NoteBlock.ChecklistBlock(id = UUID.randomUUID().toString(), text = "", isChecked = false)
-        currentNote = currentNote.copy(blocks = currentNote.blocks + newBlock)
-        return newBlock.id
-    }
-
     fun undo(): Boolean {
         val prev = undoStack.removeLastOrNull() ?: return false
         redoStack.addLast(currentNote.blocks)
@@ -885,6 +878,8 @@ class NoteEditorViewModel(
     }
 
     fun verifyPasscode(pin: String): Boolean = lockManager.verifyPasscode(pin)
+
+    fun lockoutRemainingSeconds(): Int = lockManager.lockoutRemainingSeconds()
 
     fun setupPasscodeAndLock(pin: String, enableBiometric: Boolean) {
         lockManager.setPasscode(pin, enableBiometric)

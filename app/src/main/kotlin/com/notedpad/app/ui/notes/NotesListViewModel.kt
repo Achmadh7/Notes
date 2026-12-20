@@ -268,6 +268,8 @@ class NotesListViewModel(
 
     fun verifyPasscode(pin: String): Boolean = lockManager.verifyPasscode(pin)
 
+    fun lockoutRemainingSeconds(): Int = lockManager.lockoutRemainingSeconds()
+
     fun setupPasscodeAndLock(noteId: String, pin: String, enableBiometric: Boolean) {
         lockManager.setPasscode(pin, enableBiometric)
         repository.setNoteLocked(noteId, true)

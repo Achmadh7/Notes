@@ -24,6 +24,7 @@ import com.notedpad.app.ui.NotedpadApp
 import com.notedpad.app.ui.theme.NotedpadTheme
 import com.notedpad.app.ui.widget.NotedpadWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -42,7 +43,11 @@ class MainActivity : ComponentActivity() {
         pendingLaunchAction = extractLaunchAction(intent)
 
         val storage = SqliteNotesStorage(applicationContext)
-        val repository = NotesRepository(storage, ioDispatcher = Dispatchers.IO)
+        val repository = NotesRepository(
+            storage = storage,
+            ioDispatcher = Dispatchers.IO,
+            mediaDirectory = File(applicationContext.filesDir, "note_media"),
+        )
         lockManager = NoteLockManager(SharedPreferencesPasscodeStore(applicationContext))
 
         setContent {

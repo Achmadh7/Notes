@@ -94,6 +94,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -224,7 +225,6 @@ object IosMotion {
     fun morphBoundsTransform(reducedMotion: Boolean = false): BoundsTransform =
         BoundsTransform { _, _ ->
             if (reducedMotion) tween(durationMillis = 120)
-            // Critically damped (no bounce), aligned with standardSpring for calm card zoom-back.
             else spring(dampingRatio = 1.0f, stiffness = 360f)
         }
 
@@ -254,8 +254,6 @@ object IosMotion {
         val delta = (velocityPerSecond / 1000f) * clampedRate / (1f - clampedRate)
         return position + delta
     }
-
-    // ---- Shared state-change transitions (Liquid Glass defaults) ----
 
     /** In-place swap of glass controls (e.g. "Edit" -> "Done", back pill -> "Select All"). */
     fun glassSwap(reducedMotion: Boolean = false): ContentTransform =
@@ -388,8 +386,6 @@ val LocalAppAnimatedVisibility = staticCompositionLocalOf<AnimatedVisibilityScop
 fun Modifier.iosSharedBounds(
     key: String,
     remeasure: Boolean = true,
-    scaleAlignment: Alignment = Alignment.Center,
-    overlayClipShape: Shape? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = LocalAppAnimatedVisibility.current,
 ): Modifier {
     if (NotesTheme.reducedMotion) return this
@@ -403,33 +399,22 @@ fun Modifier.iosSharedBounds(
         } else {
             SharedTransitionScope.ResizeMode.scaleToBounds(
                 contentScale = ContentScale.FillWidth,
-                alignment = scaleAlignment,
+                alignment = Alignment.Center,
             )
         }
-        if (overlayClipShape != null) {
-            this@iosSharedBounds.sharedBounds(
-                sharedContentState = state,
-                animatedVisibilityScope = visScope,
-                boundsTransform = boundsTransform,
-                resizeMode = resizeMode,
-                clipInOverlayDuringTransition = OverlayClip(overlayClipShape),
-            )
-        } else {
-            this@iosSharedBounds.sharedBounds(
-                sharedContentState = state,
-                animatedVisibilityScope = visScope,
-                boundsTransform = boundsTransform,
-                resizeMode = resizeMode,
-            )
-        }
+        this@iosSharedBounds.sharedBounds(
+            sharedContentState = state,
+            animatedVisibilityScope = visScope,
+            boundsTransform = boundsTransform,
+            resizeMode = resizeMode,
+        )
     }
 }
 
 /**
- * Keeps floating chrome (nav bar, toolbar) above a full-screen [iosSharedBounds] morph.
- * While a morph runs, the shared element is drawn in the SharedTransitionLayout overlay and
- * would cover siblings drawn in place. Content in the overlay loses the destination's fade,
- * so animateEnterExit supplies it.
+ * Keeps overlay chrome (top bar, tool palette) above an active [iosSharedBounds] morph
+ * (such as the sketch canvas expansion) so sibling chrome doesn't get covered by the
+ * SharedTransitionLayout overlay while fading in sync.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -439,7 +424,6 @@ fun Modifier.iosAboveSharedMorph(
     if (NotesTheme.reducedMotion) return this
     val sharedScope = LocalAppSharedTransition.current ?: return this
     val visScope = animatedVisibilityScope ?: return this
-    // Synced with morphBoundsTransform (critically damped 360f) so chrome fades with the card.
     val enterFade = tween<Float>(durationMillis = 200, easing = IosMotion.EaseOut)
     val exitFade = tween<Float>(durationMillis = 220, easing = IosMotion.EaseOut)
     return with(sharedScope) {
@@ -495,6 +479,7 @@ private fun Modifier.kyantGlassSurface(
     refractionAmountDp: Dp = 32.dp,
     elevatedShadow: Boolean = false,
     chromatic: Boolean = true,
+    forceChromatic: Boolean = false,
     exportedBackdrop: LayerBackdrop? = null,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
@@ -532,15 +517,15 @@ private fun Modifier.kyantGlassSurface(
     val topSheenAlpha = when {
         isClear && isDark -> 0.13f
         isClear -> 0.20f
-        isFrosted && isDark -> 0.10f
-        isFrosted -> 0.18f
+        isFrosted && isDark -> 0.06f
+        isFrosted -> 0.14f
         else -> 0.16f
     }
     val bottomBounceAlpha = when {
         isClear && isDark -> 0.06f
         isClear -> 0.08f
-        isFrosted && isDark -> 0.04f
-        isFrosted -> 0.06f
+        isFrosted && isDark -> 0.03f
+        isFrosted -> 0.05f
         else -> 0.04f
     }
     // Whisper-thin directional hairline rim (no fat plastic halo on pure #000000).
@@ -567,7 +552,7 @@ private fun Modifier.kyantGlassSurface(
                 refractionHeight = refH * lensScale,
                 refractionAmount = refA * lensScale,
                 depthEffect = isFrosted || (isClear && chromatic),
-                chromaticAberration = isClear && chromatic,
+                chromaticAberration = chromatic && (isClear || forceChromatic),
             )
         },
         highlight = { null },
@@ -598,11 +583,15 @@ private fun Modifier.kyantGlassSurface(
         onDrawSurface = {
             if (darkVeilAlpha > 0f) drawRect(Color.Black.copy(alpha = darkVeilAlpha))
             drawRect(resolvedTint.copy(alpha = surfaceAlpha))
+            // Keep sheen to thin 18dp/14dp edge bands so tall panels (menus/sheets) never show a 35% grey block.
+            val hPx = size.height.coerceAtLeast(1f)
+            val topStop = (18.dp.toPx() / hPx).coerceAtMost(0.35f)
+            val botStop = (1f - (14.dp.toPx() / hPx)).coerceAtLeast(0.78f)
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.White.copy(alpha = topSheenAlpha),
-                    0.35f to Color.Transparent,
-                    0.78f to Color.Transparent,
+                    topStop to Color.Transparent,
+                    botStop to Color.Transparent,
                     1f to Color.White.copy(alpha = bottomBounceAlpha),
                 ),
             )
@@ -635,6 +624,9 @@ fun IosSurfaceCard(
     tintAlpha: Float? = null,
     elevatedShadow: Boolean = true,
     provideNestedGlass: Boolean = false,
+    refractionHeightDp: Dp = 16.dp,
+    refractionAmountDp: Dp = 32.dp,
+    forceChromatic: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = NotesTheme.colors
@@ -651,9 +643,10 @@ fun IosSurfaceCard(
         density = density,
         explicitAlpha = tintAlpha ?: backgroundColor?.alpha,
         explicitBlurDp = blurDp,
-        refractionHeightDp = 16.dp,
-        refractionAmountDp = 32.dp,
+        refractionHeightDp = refractionHeightDp,
+        refractionAmountDp = refractionAmountDp,
         elevatedShadow = elevatedShadow,
+        forceChromatic = forceChromatic,
         exportedBackdrop = panelLayer,
     )
     if (panelLayer != null) {
@@ -2063,10 +2056,30 @@ fun IosContextMenu(
                     tintAlpha = if (colors.isDark) IosGlassDefaults.MenuTintDark else IosGlassDefaults.MenuTintLight,
                     backdrop = capturedBackdrop,
                     provideNestedGlass = true,
+                    refractionHeightDp = 10.dp,
+                    refractionAmountDp = 14.dp,
+                    forceChromatic = true,
                 ) {
+                    val lightAngle = LocalGlassLightAngle.current
+                    val sweepAlpha = if (reducedMotion) 0f else ((1f - (clampedT - 0.15f).coerceAtLeast(0f)) * clampedT * 0.24f).coerceIn(0f, 0.16f)
                     CompositionLocalProvider(LocalMenuRevealProgress provides { openAnim.value }) {
                         Column(
                             modifier = Modifier
+                                .drawBehind {
+                                    // Dynamic optical light pulse flowing from the trigger angle on open + subtle tilt glare.
+                                    val tiltShiftX = ((kotlin.math.cos(lightAngle.toDouble()).toFloat()) * 0.28f + 0.5f).coerceIn(0.15f, 0.85f)
+                                    val tiltShiftY = ((kotlin.math.sin(lightAngle.toDouble()).toFloat()) * 0.22f + 0.25f).coerceIn(0.08f, 0.65f)
+                                    val pulseAlpha = sweepAlpha + if (colors.isDark) 0.035f else 0.05f
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(Color.White.copy(alpha = pulseAlpha), Color.Transparent),
+                                            center = Offset(size.width * tiltShiftX, size.height * tiltShiftY),
+                                            radius = (size.maxDimension * 0.58f).coerceAtLeast(1f),
+                                        ),
+                                        center = Offset(size.width * tiltShiftX, size.height * tiltShiftY),
+                                        radius = (size.maxDimension * 0.58f).coerceAtLeast(1f),
+                                    )
+                                }
                                 .padding(vertical = 6.dp)
                                 .graphicsLayer { alpha = contentAlpha },
                             content = latestContent,
@@ -2098,6 +2111,9 @@ fun IosContextMenu(
             tintAlpha = if (colors.isDark) IosGlassDefaults.MenuTintDark else IosGlassDefaults.MenuTintLight,
             backdrop = emptyBackdrop(),
             provideNestedGlass = true,
+            refractionHeightDp = 10.dp,
+            refractionAmountDp = 14.dp,
+            forceChromatic = true,
         ) {
             Column(
                 modifier = Modifier.padding(vertical = 6.dp),
@@ -2130,8 +2146,9 @@ fun IosMenuRow(
         else tween(durationMillis = if (reducedMotion) 80 else 180, easing = IosMotion.EaseOut),
         label = "IosMenuRowPress",
     )
-    val pressHighlight = if (colors.isDark) Color.White.copy(alpha = 0.11f * pressT)
+    val pressHighlight = if (colors.isDark) Color.White.copy(alpha = 0.12f * pressT)
     else Color.Black.copy(alpha = 0.06f * pressT)
+    val pressRim = Color.White.copy(alpha = (if (colors.isDark) 0.28f else 0.42f) * pressT)
     val rowShape = remember { RoundedCornerShape(10.dp) }
     Row(
         modifier = modifier
@@ -2154,7 +2171,20 @@ fun IosMenuRow(
                 }
             }
             .clip(rowShape)
-            .background(pressHighlight, rowShape)
+            .then(
+                if (pressT > 0.01f) {
+                    Modifier
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(pressHighlight, pressHighlight.copy(alpha = pressHighlight.alpha * 0.55f)),
+                            ),
+                            rowShape,
+                        )
+                        .border(0.5.dp, pressRim, rowShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -2222,10 +2252,6 @@ class IosToastController(private val maxVisible: Int = 3) {
 
     fun dismiss(id: String) {
         _messages.removeAll { it.id == id }
-    }
-
-    fun dismissAll() {
-        _messages.clear()
     }
 }
 

@@ -74,6 +74,7 @@ fun PinDialog(
     onSetupComplete: (pin: String, enableBiometric: Boolean) -> Unit,
     onUnlockSuccess: () -> Unit,
     onRequestBiometric: (() -> Unit)? = null,
+    getLockoutSeconds: () -> Int = { 0 },
     onDismiss: () -> Unit,
 ) {
     val colors = NotesTheme.colors
@@ -106,6 +107,13 @@ fun PinDialog(
 
     fun onDigitPressed(digit: Char) {
         if (enteredPin.length >= 4) return
+        if (mode != PinPromptMode.SETUP) {
+            val remaining = getLockoutSeconds()
+            if (remaining > 0) {
+                triggerError("Too many attempts. Try again in ${remaining}s")
+                return
+            }
+        }
         errorMessage = null
         val next = enteredPin + digit
         enteredPin = next
@@ -127,7 +135,13 @@ fun PinDialog(
                     if (onVerifyPin(next)) {
                         onUnlockSuccess()
                     } else {
-                        triggerError("Incorrect Passcode")
+                        val remaining = getLockoutSeconds()
+                        val msg = if (remaining > 0) {
+                            "Too many attempts. Try again in ${remaining}s"
+                        } else {
+                            "Incorrect Passcode"
+                        }
+                        triggerError(msg)
                     }
                 }
             }
@@ -262,7 +276,6 @@ fun PinDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // 3x4 Circular Keypad
                     val rows = listOf(
                         listOf('1', '2', '3'),
                         listOf('4', '5', '6'),

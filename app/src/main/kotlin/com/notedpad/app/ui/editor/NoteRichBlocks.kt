@@ -33,7 +33,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +91,6 @@ import com.notedpad.app.ui.components.IosButtonGroupItem
 import com.notedpad.app.ui.components.IosButtonGroupSeparator
 import com.notedpad.app.ui.components.IosGlassMaterial
 import com.notedpad.app.ui.components.IosMotion
-import com.notedpad.app.ui.components.glassSpecularBorder
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -320,7 +318,7 @@ fun InlineTableBlockView(
         if (isFocused) {
             val cols = block.rows.firstOrNull()?.size ?: 0
             IosButtonGroup(
-                height = IosRowHeights.Small,
+                height = IosRowHeights.Medium,
                 horizontalPadding = 4.dp,
                 contentDescription = "Table Tools",
             ) {
@@ -334,7 +332,7 @@ fun InlineTableBlockView(
                 IosButtonGroupSeparator(height = 16.dp)
                 IosButtonGroupItem(
                     onClick = onDeleteTable,
-                    modifier = Modifier.height(26.dp),
+                    modifier = Modifier.height(34.dp),
                 ) {
                     Image(
                         imageVector = NotesIcons.Trash,
@@ -361,12 +359,12 @@ private fun TableGroupItem(
     IosButtonGroupItem(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.height(26.dp),
+        modifier = Modifier.height(34.dp),
     ) {
         BasicText(
             text = label,
             style = typography.caption.copy(
-                color = colors.accentGold,
+                color = colors.labelPrimary,
                 fontWeight = FontWeight.SemiBold,
             ),
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -519,16 +517,10 @@ fun InlineSketchBlockView(
                     if (colors.isDark) Color.White.copy(alpha = 0.14f)
                     else Color.Black.copy(alpha = 0.08f),
                 )
-                .then(
-                    if (colors.isDark) {
-                        Modifier.glassSpecularBorder(IosShapes.Pill, width = 0.5.dp, peakAlpha = 0.26f, backAlpha = 0.14f, baseAlpha = 0.08f)
-                    } else {
-                        Modifier.border(
-                            width = 0.5.dp,
-                            color = colors.separator.copy(alpha = 0.5f),
-                            shape = IosShapes.Pill,
-                        )
-                    },
+                .border(
+                    width = 0.5.dp,
+                    color = colors.separator.copy(alpha = 0.45f),
+                    shape = IosShapes.Pill,
                 ),
         ) {
             BasicText(
@@ -741,13 +733,13 @@ fun NoteSketchOverlay(
                 }
             }
 
-            // Top bar: Cancel + [Undo | Clear] IosButtonGroup + Done
+            // Top bar: standalone GlassButtons (Cancel | Undo Redo Clear | Done) matching Editor Top Bar.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .then(chromeModifier)
                     .fillMaxWidth()
-                    .padding(top = statusTop + 10.dp, start = 16.dp, end = 16.dp),
+                    .padding(top = statusTop + 8.dp, start = 16.dp, end = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -767,103 +759,72 @@ fun NoteSketchOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IosButtonGroup(
-                        height = IosRowHeights.Medium,
-                        contentDescription = "Sketch Actions",
+                    val canUndo = undoStack.isNotEmpty()
+                    val canRedo = redoStack.isNotEmpty()
+                    IosPillButton(
+                        onClick = {
+                            if (canUndo) {
+                                redoStack.add(strokes.toList())
+                                val prev = undoStack.removeAt(undoStack.lastIndex)
+                                strokes.clear()
+                                strokes.addAll(prev)
+                            }
+                        },
+                        enabled = canUndo,
+                        modifier = Modifier.size(IosRowHeights.Medium),
+                        shape = CircleShape,
                     ) {
-                        val canUndo = undoStack.isNotEmpty()
-                        val canRedo = redoStack.isNotEmpty()
-                        IosButtonGroupItem(
-                            onClick = {
-                                if (canUndo) {
-                                    redoStack.add(strokes.toList())
-                                    val prev = undoStack.removeAt(undoStack.lastIndex)
-                                    strokes.clear()
-                                    strokes.addAll(prev)
-                                }
-                            },
-                            enabled = canUndo,
-                            modifier = Modifier.size(IosRowHeights.Small),
-                            shape = CircleShape,
-                        ) {
-                            Image(
-                                imageVector = NotesIcons.Undo,
-                                contentDescription = "Undo Stroke",
-                                colorFilter = ColorFilter.tint(
-                                    if (canUndo) colors.accentGold else colors.labelTertiary,
-                                ),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IosButtonGroupItem(
-                            onClick = {
-                                if (canRedo) {
-                                    undoStack.add(strokes.toList())
-                                    val next = redoStack.removeAt(redoStack.lastIndex)
-                                    strokes.clear()
-                                    strokes.addAll(next)
-                                }
-                            },
-                            enabled = canRedo,
-                            modifier = Modifier.size(IosRowHeights.Small),
-                            shape = CircleShape,
-                        ) {
-                            Image(
-                                imageVector = NotesIcons.Redo,
-                                contentDescription = "Redo Stroke",
-                                colorFilter = ColorFilter.tint(
-                                    if (canRedo) colors.accentGold else colors.labelTertiary,
-                                ),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                        IosButtonGroupSeparator()
-                        IosButtonGroupItem(
-                            onClick = {
-                                if (zoomScale > 1.05f) {
-                                    zoomScale = 1f
-                                    panX = 0f
-                                    panY = 0f
-                                } else {
-                                    snapLines = !snapLines
-                                }
-                            },
-                            selected = snapLines && zoomScale <= 1.05f,
-                            modifier = Modifier.height(IosRowHeights.Small),
-                            shape = IosShapes.Pill,
-                        ) {
-                            BasicText(
-                                text = if (zoomScale > 1.05f) "${"%.1f".format(zoomScale)}×" else "Snap",
-                                style = typography.caption.copy(
-                                    color = if (snapLines || zoomScale > 1.05f) colors.accentGold else colors.labelSecondary,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                        }
-                        IosButtonGroupSeparator()
-                        IosButtonGroupItem(
-                            onClick = {
-                                if (strokes.isNotEmpty()) {
-                                    pushSketchSnapshot()
-                                    strokes.clear()
-                                }
-                            },
-                            enabled = strokes.isNotEmpty(),
-                            modifier = Modifier.size(IosRowHeights.Small),
-                            shape = CircleShape,
-                        ) {
-                            Image(
-                                imageVector = NotesIcons.Trash,
-                                contentDescription = "Clear Sketch",
-                                colorFilter = ColorFilter.tint(
-                                    if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelTertiary,
-                                ),
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
+                        Image(
+                            imageVector = NotesIcons.Undo,
+                            contentDescription = "Undo Stroke",
+                            colorFilter = ColorFilter.tint(
+                                if (canUndo) colors.accentGold else colors.labelPrimary,
+                            ),
+                            modifier = Modifier.size(19.dp),
+                        )
                     }
-
+                    IosPillButton(
+                        onClick = {
+                            if (canRedo) {
+                                undoStack.add(strokes.toList())
+                                val next = redoStack.removeAt(redoStack.lastIndex)
+                                strokes.clear()
+                                strokes.addAll(next)
+                            }
+                        },
+                        enabled = canRedo,
+                        modifier = Modifier.size(IosRowHeights.Medium),
+                        shape = CircleShape,
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.Redo,
+                            contentDescription = "Redo Stroke",
+                            colorFilter = ColorFilter.tint(
+                                if (canRedo) colors.accentGold else colors.labelPrimary,
+                            ),
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    IosPillButton(
+                        onClick = {
+                            if (strokes.isNotEmpty()) {
+                                pushSketchSnapshot()
+                                strokes.clear()
+                            }
+                        },
+                        enabled = strokes.isNotEmpty(),
+                        modifier = Modifier.size(IosRowHeights.Medium),
+                        shape = CircleShape,
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.Trash,
+                            contentDescription = "Clear Sketch",
+                            colorFilter = ColorFilter.tint(
+                                if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelPrimary,
+                            ),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     IosPillButton(
                         onClick = { onSave(strokes.toList()) },
                         modifier = Modifier.height(IosRowHeights.Medium),
@@ -875,7 +836,7 @@ fun NoteSketchOverlay(
                                 color = colors.accentGold,
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
                 }
@@ -895,12 +856,41 @@ fun NoteSketchOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val tools = SketchTool.entries
-                    IosSegmentedTabs(
-                        items = tools,
-                        selectedIndex = tools.indexOf(selectedTool),
-                        onSelect = { selectedTool = tools[it] },
-                        labelOf = { it.label },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IosSegmentedTabs(
+                            items = tools,
+                            selectedIndex = tools.indexOf(selectedTool),
+                            onSelect = { selectedTool = tools[it] },
+                            labelOf = { it.label },
+                            modifier = Modifier.weight(1f),
+                        )
+                        IosPillButton(
+                            onClick = {
+                                if (zoomScale > 1.05f) {
+                                    zoomScale = 1f
+                                    panX = 0f
+                                    panY = 0f
+                                } else {
+                                    snapLines = !snapLines
+                                }
+                            },
+                            modifier = Modifier.height(IosRowHeights.Medium),
+                            shape = IosShapes.Pill,
+                        ) {
+                            BasicText(
+                                text = if (zoomScale > 1.05f) "${"%.1f".format(zoomScale)}×" else "Snap",
+                                style = typography.caption.copy(
+                                    color = if (snapLines || zoomScale > 1.05f) colors.accentGold else colors.labelSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
+                    }
 
                     if (selectedTool != SketchTool.ERASER) {
                         IosRangeSlider(
@@ -1244,7 +1234,7 @@ fun InlineAudioBlockView(
                         }
                     }
                 },
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(44.dp),
                 shape = CircleShape,
             ) {
                 Image(
@@ -1303,10 +1293,9 @@ fun InlineAudioBlockView(
                     }
                     player = null
                     isPlaying = false
-                    NoteMediaStorage.deleteFileQuietly(block.filePath)
                     onDelete()
                 },
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(40.dp),
                 shape = CircleShape,
             ) {
                 Image(

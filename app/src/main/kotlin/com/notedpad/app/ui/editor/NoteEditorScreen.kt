@@ -393,10 +393,10 @@ fun NoteEditorScreen(
         drawContent()
     }
     CompositionLocalProvider(LocalAppBackdrop provides screenBackdrop) {
-    // No full-screen background here: the morphing editor surface carries editorPaper so the
-    // underlying list stays visible around the rounded card as it zooms back.
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.editorPaper),
     ) {
         val sketchReducedMotion = NotesTheme.reducedMotion
         AnimatedContent(
@@ -447,12 +447,6 @@ fun NoteEditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .iosSharedBounds(
-                    key = "note_card_${note.id}",
-                    remeasure = false,
-                    scaleAlignment = Alignment.TopCenter,
-                    overlayClipShape = IosShapes.Card,
-                )
                 .background(colors.editorPaper)
                 .layerBackdrop(screenBackdrop),
         ) {
@@ -640,7 +634,7 @@ fun NoteEditorScreen(
             fromTop = true,
             edgeAlpha = 0.92f,
             midAlpha = 0.55f,
-            modifier = Modifier.align(Alignment.TopCenter).iosAboveSharedMorph(),
+            modifier = Modifier.align(Alignment.TopCenter),
         )
         AnimatedVisibility(
             visible = state.isUnlocked,
@@ -649,8 +643,7 @@ fun NoteEditorScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 // Rides above the keyboard together with the toolbar.
-                .windowInsetsPadding(WindowInsets.ime)
-                .iosAboveSharedMorph(),
+                .windowInsetsPadding(WindowInsets.ime),
         ) {
             ScrollEdgeFadeMask(
                 surfaceColor = colors.editorPaper,
@@ -664,7 +657,6 @@ fun NoteEditorScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .iosAboveSharedMorph()
                 .fillMaxWidth()
                 .padding(top = statusPadding + 8.dp, start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -767,9 +759,7 @@ fun NoteEditorScreen(
                             Image(
                                 imageVector = NotesIcons.Undo,
                                 contentDescription = "Undo",
-                                colorFilter = ColorFilter.tint(
-                                    if (state.canUndo) colors.accentGold else colors.labelPrimary,
-                                ),
+                                colorFilter = ColorFilter.tint(colors.labelPrimary),
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -782,9 +772,7 @@ fun NoteEditorScreen(
                             Image(
                                 imageVector = NotesIcons.Redo,
                                 contentDescription = "Redo",
-                                colorFilter = ColorFilter.tint(
-                                    if (state.canRedo) colors.accentGold else colors.labelPrimary,
-                                ),
+                                colorFilter = ColorFilter.tint(colors.labelPrimary),
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -823,7 +811,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Search,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.labelSecondary),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -844,7 +832,9 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Pin,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.pinOrange),
+                                        colorFilter = ColorFilter.tint(
+                                            if (note.isPinned) colors.pinOrange else colors.labelSecondary,
+                                        ),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -854,20 +844,11 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .height(6.dp)
-                                    .background(
-                                        if (colors.isDark) Color.White.copy(alpha = 0.06f)
-                                        else Color.Black.copy(alpha = 0.05f),
-                                    ),
-                            )
+                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
                             BasicText(
                                 text = "LINES & GRIDS",
                                 style = typography.caption.copy(color = colors.labelSecondary),
-                                modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
                             )
                             Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                                 val styles = PaperStyle.entries
@@ -878,16 +859,7 @@ fun NoteEditorScreen(
                                     labelOf = { it.label },
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .height(6.dp)
-                                    .background(
-                                        if (colors.isDark) Color.White.copy(alpha = 0.06f)
-                                        else Color.Black.copy(alpha = 0.05f),
-                                    ),
-                            )
+                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
                             if (note.hasChecklist()) {
                                 IosMenuRow(
                                     staggerIndex = 2,
@@ -899,7 +871,7 @@ fun NoteEditorScreen(
                                         Image(
                                             imageVector = NotesIcons.SortArrows,
                                             contentDescription = null,
-                                            colorFilter = ColorFilter.tint(colors.accentGold),
+                                            colorFilter = ColorFilter.tint(colors.labelSecondary),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     },
@@ -911,7 +883,6 @@ fun NoteEditorScreen(
                                 }
                                 IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                             IosMenuRow(
                                 staggerIndex = 2,
                                 onClick = {
@@ -922,7 +893,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Mic,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.labelSecondary),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -949,7 +920,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Camera,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.labelSecondary),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -972,7 +943,7 @@ fun NoteEditorScreen(
                                         Image(
                                             imageVector = NotesIcons.Table,
                                             contentDescription = null,
-                                            colorFilter = ColorFilter.tint(colors.accentGold),
+                                            colorFilter = ColorFilter.tint(colors.labelSecondary),
                                             modifier = Modifier.size(18.dp),
                                         )
                                     },
@@ -1000,7 +971,9 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = if (note.isLocked) NotesIcons.LockOpen else NotesIcons.LockClosed,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(
+                                            if (note.isLocked) colors.accentGold else colors.labelSecondary,
+                                        ),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -1021,7 +994,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Folder,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.moveIndigo),
+                                        colorFilter = ColorFilter.tint(colors.labelSecondary),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -1074,16 +1047,7 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .height(6.dp)
-                                    .background(
-                                        if (colors.isDark) Color.White.copy(alpha = 0.06f)
-                                        else Color.Black.copy(alpha = 0.05f),
-                                    ),
-                            )
+                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
                             IosMenuRow(
                                 staggerIndex = 7,
                                 onClick = {
@@ -1318,7 +1282,6 @@ fun NoteEditorScreen(
             exit = IosMotion.barSwap(NotesTheme.reducedMotion).initialContentExit,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .iosAboveSharedMorph()
                 .fillMaxWidth(),
         ) {
             Column(
@@ -1341,7 +1304,6 @@ fun NoteEditorScreen(
                     if (linkQuery != null) viewModel.findLinkCandidates(linkQuery) else emptyList()
                 }
 
-                // Active voice memo recorder pill
                 AnimatedVisibility(
                     visible = isRecordingAudio,
                     enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)) +
@@ -1373,7 +1335,6 @@ fun NoteEditorScreen(
                     )
                 }
 
-                // Floating >> Quick Note Link Picker
                 AnimatedVisibility(
                     visible = linkQuery != null && linkCandidates.isNotEmpty() && focusedBlock != null,
                     enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)) +
@@ -1624,6 +1585,7 @@ fun NoteEditorScreen(
             biometricAvailable = biometricAvailable,
             biometricEnabled = state.biometricEnabled,
             onVerifyPin = viewModel::verifyPasscode,
+            getLockoutSeconds = viewModel::lockoutRemainingSeconds,
             onSetupComplete = { pin, enableBio ->
                 viewModel.setupPasscodeAndLock(pin, enableBio)
                 pinDialogMode = null
