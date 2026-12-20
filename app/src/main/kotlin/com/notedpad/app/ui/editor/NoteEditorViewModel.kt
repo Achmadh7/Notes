@@ -2,6 +2,7 @@ package com.notedpad.app.ui.editor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.HighlightColor
@@ -54,15 +55,7 @@ data class NoteEditorUiState(
         get() = findMatches.getOrNull(activeMatchIndex)
 }
 
-/**
- * Pure, unit-testable editor state engine supporting Apple Notes–style block editing:
- * - First line automatically styled as Title
- * - Enter inside Checklist/Bullet/Numbered continues list; Enter on empty list exits to Body
- * - Backspace on empty block merges/removes smoothly
- * - Whole-block or span-level inline formatting (Bold, Italic, Underline, Strikethrough, 6 Highlight colors)
- * - Collapsible Headings & Subheadings, Inline Tables, Images, Vector Sketches, Math Notes, Quick Note Links
- * - Bounded Undo/Redo stack (up to 50 states)
- */
+/** Pure, unit-testable block editor state engine with a 50-step undo/redo stack. */
 class NoteEditorEngine(initialNote: Note) {
     private val undoStack = ArrayDeque<List<NoteBlock>>()
     private val redoStack = ArrayDeque<List<NoteBlock>>()
@@ -102,7 +95,6 @@ class NoteEditorEngine(initialNote: Note) {
             return null
         }
 
-        // Handle Enter newline inside single-block field
         if (newText.contains('\n')) {
             return handleNewlineSplit(index, newText)
         }
@@ -154,10 +146,32 @@ class NoteEditorEngine(initialNote: Note) {
         }
 
         val nextBlock: NoteBlock = when (current) {
-            is NoteBlock.ChecklistBlock -> NoteBlock.ChecklistBlock(text = after, isChecked = false)
+            is NoteBlock.ChecklistBlock -> NoteBlock.ChecklistBlock(
+                text = after,
+                isChecked = false,
+                indentLevel = current.indentLevel,
+            )
             is NoteBlock.TextBlock -> when (current.style) {
-                BlockStyle.BULLET -> NoteBlock.TextBlock(style = BlockStyle.BULLET, text = after)
-                BlockStyle.NUMBERED -> NoteBlock.TextBlock(style = BlockStyle.NUMBERED, text = after)
+                BlockStyle.BULLET -> NoteBlock.TextBlock(
+                    style = BlockStyle.BULLET,
+                    text = after,
+                    indentLevel = current.indentLevel,
+                )
+                BlockStyle.DASHED -> NoteBlock.TextBlock(
+                    style = BlockStyle.DASHED,
+                    text = after,
+                    indentLevel = current.indentLevel,
+                )
+                BlockStyle.NUMBERED -> NoteBlock.TextBlock(
+                    style = BlockStyle.NUMBERED,
+                    text = after,
+                    indentLevel = current.indentLevel,
+                )
+                BlockStyle.QUOTE -> NoteBlock.TextBlock(
+                    style = BlockStyle.QUOTE,
+                    text = after,
+                    indentLevel = current.indentLevel,
+                )
                 else -> NoteBlock.TextBlock(style = BlockStyle.BODY, text = after)
             }
             else -> NoteBlock.TextBlock(style = BlockStyle.BODY, text = after)
@@ -332,8 +346,6 @@ class NoteEditorEngine(initialNote: Note) {
         currentNote = currentNote.copy(blocks = mutable)
     }
 
-    // --- Inline Table Editing ---
-
     fun insertTable(afterBlockId: String?): String {
         val insertIndex = resolveInsertAfterIndex(afterBlockId)
         pushUndoSnapshot()
@@ -457,12 +469,111 @@ class NoteEditorEngine(initialNote: Note) {
         return table.id
     }
 
-    // --- Image, Audio & Sketch Attachments ---
+    fun indentBlock(blockId: String?, delta: Int): Boolean {
+        if (delta == 0) return false
+        val index = resolveTargetIndex(blockId)
+        val target = currentNote.blocks.getOrNull(index) ?: return false
+        val updated = when (target) {
+            is NoteBlock.TextBlock -> {
+                if (target.style == BlockStyle.TITLE ||
+                    target.style == BlockStyle.HEADING ||
+                    target.style == BlockStyle.SUBHEADING ||
+                    target.style == BlockStyle.MONOSPACED
+                ) {
+                    return false
+                }
+                val next = (target.indentLevel + delta).coerceIn(0, Note.MAX_INDENT)
+                if (next == target.indentLevel) return false
+                target.copy(indentLevel = next)
+            }
+            is NoteBlock.ChecklistBlock -> {
+                val next = (target.indentLevel + delta).coerceIn(0, Note.MAX_INDENT)
+                if (next == target.indentLevel) return false
+                target.copy(indentLevel = next)
+            }
+            else -> return false
+        }
+        pushUndoSnapshot()
+        val mutable = currentNote.blocks.toMutableList()
+        mutable[index] = updated
+        currentNote = currentNote.copy(blocks = mutable)
+        return true
+    }
 
-    fun insertAudio(afterBlockId: String?, filePath: String, durationMs: Long, label: String = "Voice Memo"): String {
+    fun replaceMatch(match: FindMatch, replacement: String): Boolean {
+        val index = currentNote.blocks.indexOfFirst { it.id == match.blockId }
+        if (index == -1) return false
+        val target = currentNote.blocks[index]
+        val raw = target.text
+        if (match.start < 0 || match.end > raw.length || match.start >= match.end) return false
+        val nextText = raw.replaceRange(match.start, match.end, replacement)
+        pushUndoSnapshot()
+        val mutable = currentNote.blocks.toMutableList()
+        mutable[index] = replaceBlockTextPreservingSpans(target, nextText)
+        currentNote = currentNote.copy(blocks = mutable)
+        return true
+    }
+
+    fun replaceAllMatches(query: String, replacement: String): Int {
+        if (query.isBlank()) return 0
+        val needle = query.lowercase()
+        var count = 0
+        val updatedBlocks = currentNote.blocks.map { block ->
+            if (block !is NoteBlock.TextBlock && block !is NoteBlock.ChecklistBlock) return@map block
+            val raw = block.text
+            if (!raw.lowercase().contains(needle)) return@map block
+            val sb = StringBuilder()
+            var cursor = 0
+            val lower = raw.lowercase()
+            while (true) {
+                val found = lower.indexOf(needle, startIndex = cursor)
+                if (found == -1) {
+                    sb.append(raw.substring(cursor))
+                    break
+                }
+                sb.append(raw.substring(cursor, found))
+                sb.append(replacement)
+                cursor = found + needle.length
+                count++
+            }
+            replaceBlockTextPreservingSpans(block, sb.toString())
+        }
+        if (count > 0) {
+            pushUndoSnapshot()
+            currentNote = currentNote.copy(blocks = updatedBlocks)
+        }
+        return count
+    }
+
+    private fun replaceBlockTextPreservingSpans(block: NoteBlock, nextText: String): NoteBlock =
+        when (block) {
+            is NoteBlock.TextBlock -> block.copy(
+                text = nextText,
+                spans = block.spans.mapNotNull { s ->
+                    val st = s.start.coerceIn(0, nextText.length)
+                    val en = s.end.coerceIn(0, nextText.length)
+                    if (en > st) s.copy(start = st, end = en) else null
+                },
+            )
+            is NoteBlock.ChecklistBlock -> block.copy(text = nextText)
+            else -> block
+        }
+
+    fun insertAudio(
+        afterBlockId: String?,
+        filePath: String,
+        durationMs: Long,
+        label: String = "Voice Memo",
+        transcript: String = "",
+    ): String {
         val insertIndex = resolveInsertAfterIndex(afterBlockId)
         pushUndoSnapshot()
-        val audioBlock = NoteBlock.AudioBlock(filePath = filePath, durationMs = durationMs, label = label)
+        val audioBlock = NoteBlock.AudioBlock(
+            filePath = filePath,
+            durationMs = durationMs,
+            label = label,
+            transcript = transcript,
+        )
         val mutable = currentNote.blocks.toMutableList()
         mutable.add(insertIndex, audioBlock)
         if (insertIndex == mutable.lastIndex) {
@@ -470,6 +581,17 @@ class NoteEditorEngine(initialNote: Note) {
         }
         currentNote = currentNote.copy(blocks = mutable)
         return audioBlock.id
+    }
+
+    fun updateAudioTranscript(blockId: String, transcript: String) {
+        val index = currentNote.blocks.indexOfFirst { it.id == blockId }
+        if (index == -1) return
+        val audio = currentNote.blocks[index] as? NoteBlock.AudioBlock ?: return
+        if (audio.transcript == transcript) return
+        pushUndoSnapshot()
+        val mutable = currentNote.blocks.toMutableList()
+        mutable[index] = audio.copy(transcript = transcript)
+        currentNote = currentNote.copy(blocks = mutable)
     }
 
     fun insertImage(afterBlockId: String?, filePath: String): String {
@@ -543,6 +665,18 @@ class NoteEditorEngine(initialNote: Note) {
         currentNote = currentNote.withSortedChecklist()
     }
 
+    fun uncheckAllChecklists() {
+        if (!currentNote.hasCheckedItems()) return
+        pushUndoSnapshot()
+        currentNote = currentNote.withAllUnchecked()
+    }
+
+    fun deleteCheckedItems() {
+        if (!currentNote.hasCheckedItems()) return
+        pushUndoSnapshot()
+        currentNote = ensureNonEmptyBlocks(currentNote.withoutCheckedItems())
+    }
+
     fun syncExternalNoteMeta(latest: Note) {
         currentNote = currentNote.copy(
             folderId = latest.folderId,
@@ -570,7 +704,10 @@ class NoteEditorEngine(initialNote: Note) {
 
     private fun isListBlock(block: NoteBlock): Boolean = when (block) {
         is NoteBlock.ChecklistBlock -> true
-        is NoteBlock.TextBlock -> block.style == BlockStyle.BULLET || block.style == BlockStyle.NUMBERED
+        is NoteBlock.TextBlock -> block.style == BlockStyle.BULLET ||
+            block.style == BlockStyle.DASHED ||
+            block.style == BlockStyle.NUMBERED ||
+            block.style == BlockStyle.QUOTE
         is NoteBlock.TableBlock, is NoteBlock.ImageBlock, is NoteBlock.SketchBlock, is NoteBlock.AudioBlock -> false
     }
 
@@ -584,6 +721,7 @@ class NoteEditorViewModel(
     private val noteId: String,
     private val repository: NotesRepository,
     private val lockManager: NoteLockManager,
+    private val appPreferences: AppPreferences? = null,
 ) : ViewModel() {
 
     private val vmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -649,8 +787,19 @@ class NoteEditorViewModel(
     fun toggleChecklist(blockId: String) {
         val eng = engine ?: return
         eng.toggleChecklist(blockId)
+        if (appPreferences?.settings?.value?.autoSortChecklist == true) {
+            eng.sortCheckedItemsToBottom()
+        }
         refreshUiState()
         flushSave()
+    }
+
+    fun indentCurrentBlock(delta: Int) {
+        val eng = engine ?: return
+        if (eng.indentBlock(_uiState.value.focusedBlockId, delta)) {
+            refreshUiState()
+            flushSave()
+        }
     }
 
     fun toggleCurrentBlockChecklist() {
@@ -693,8 +842,6 @@ class NoteEditorViewModel(
 
     fun findLinkCandidates(query: String): List<Note> =
         repository.findNotesForLinkQuery(query, excludeNoteId = noteId)
-
-    // --- Table actions ---
 
     fun insertTable() {
         val eng = engine ?: return
@@ -754,13 +901,23 @@ class NoteEditorViewModel(
         }
     }
 
-    // --- Image, Audio & Sketch actions ---
-
-    fun insertAudio(filePath: String, durationMs: Long, label: String = "Voice Memo") {
+    fun insertAudio(
+        filePath: String,
+        durationMs: Long,
+        label: String = "Voice Memo",
+        transcript: String = "",
+    ) {
         val eng = engine ?: return
-        val audioId = eng.insertAudio(_uiState.value.focusedBlockId, filePath, durationMs, label)
+        val audioId = eng.insertAudio(_uiState.value.focusedBlockId, filePath, durationMs, label, transcript)
         refreshUiState(overrideFocusId = audioId)
         flushSave()
+    }
+
+    fun updateAudioTranscript(blockId: String, transcript: String) {
+        val eng = engine ?: return
+        eng.updateAudioTranscript(blockId, transcript)
+        refreshUiState()
+        scheduleAutoSave()
     }
 
     fun insertImage(filePath: String) {
@@ -796,8 +953,6 @@ class NoteEditorViewModel(
         flushSave()
     }
 
-    // --- Find in Note ---
-
     fun setFindActive(active: Boolean) {
         val current = _uiState.value
         val query = if (active) current.findQuery else ""
@@ -831,6 +986,27 @@ class NoteEditorViewModel(
         if (current.findMatches.isEmpty()) return
         val prev = if (current.activeMatchIndex == 0) current.findMatches.lastIndex else current.activeMatchIndex - 1
         _uiState.value = current.copy(activeMatchIndex = prev)
+    }
+
+    fun replaceActiveMatch(replacement: String): Boolean {
+        val eng = engine ?: return false
+        val current = _uiState.value
+        val active = current.activeFindMatch ?: current.findMatches.firstOrNull() ?: return false
+        if (!eng.replaceMatch(active, replacement)) return false
+        refreshUiState()
+        flushSave()
+        return true
+    }
+
+    fun replaceAllMatches(replacement: String): Int {
+        val eng = engine ?: return 0
+        val query = _uiState.value.findQuery
+        val replaced = eng.replaceAllMatches(query, replacement)
+        if (replaced > 0) {
+            refreshUiState()
+            flushSave()
+        }
+        return replaced
     }
 
     fun undo() {
@@ -911,6 +1087,20 @@ class NoteEditorViewModel(
     fun sortCheckedItemsToBottom() {
         val eng = engine ?: return
         eng.sortCheckedItemsToBottom()
+        refreshUiState()
+        flushSave()
+    }
+
+    fun uncheckAllChecklists() {
+        val eng = engine ?: return
+        eng.uncheckAllChecklists()
+        refreshUiState()
+        flushSave()
+    }
+
+    fun deleteCheckedItems() {
+        val eng = engine ?: return
+        eng.deleteCheckedItems()
         refreshUiState()
         flushSave()
     }
@@ -1012,9 +1202,10 @@ class NoteEditorViewModel(
         private val noteId: String,
         private val repository: NotesRepository,
         private val lockManager: NoteLockManager,
+        private val appPreferences: AppPreferences? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            NoteEditorViewModel(noteId, repository, lockManager) as T
+            NoteEditorViewModel(noteId, repository, lockManager, appPreferences) as T
     }
 }

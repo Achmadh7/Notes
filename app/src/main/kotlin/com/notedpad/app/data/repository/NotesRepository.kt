@@ -8,6 +8,7 @@ import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteBlock
+import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SmartFolderMatcher
 import com.notedpad.app.data.model.SmartFolderRule
 import com.notedpad.app.data.model.SystemFolderType
@@ -177,6 +178,28 @@ class NotesRepository(
         persist { storage.upsertFolder(updated) }
     }
 
+    fun moveFolderOrder(folderId: String, delta: Int) {
+        if (delta == 0) return
+        val target = _folders.value.firstOrNull { it.id == folderId } ?: return
+        if (target.isSystem) return
+        val siblings = _folders.value
+            .filter { !it.isSystem && it.parentId == target.parentId }
+            .sortedWith(compareBy<Folder>({ it.sortOrder }, { it.createdAt }))
+        val index = siblings.indexOfFirst { it.id == folderId }
+        val swapIndex = index + if (delta < 0) -1 else 1
+        if (index == -1 || swapIndex !in siblings.indices) return
+
+        val reordered = siblings.toMutableList().apply {
+            val moved = removeAt(index)
+            add(swapIndex, moved)
+        }
+        val minOrder = siblings.minOf { it.sortOrder }
+        val updatedById = reordered.mapIndexed { idx, f -> f.copy(sortOrder = minOrder + idx) }
+            .associateBy { it.id }
+        _folders.value = sortFolders(_folders.value.map { updatedById[it.id] ?: it })
+        persist { updatedById.values.forEach { storage.upsertFolder(it) } }
+    }
+
     fun deleteFolder(folderId: String) {
         val existing = _folders.value.firstOrNull { it.id == folderId } ?: return
         if (existing.isSystem) return
@@ -200,7 +223,11 @@ class NotesRepository(
         persist { storage.deleteFolderAndTrashNotes(folderId, now) }
     }
 
-    fun createNoteWithBlocks(folderId: String = "", blocks: List<NoteBlock>): Note {
+    fun createNoteWithBlocks(
+        folderId: String = "",
+        blocks: List<NoteBlock>,
+        paperStyle: PaperStyle = PaperStyle.BLANK,
+    ): Note {
         val resolvedFolderId = resolveWritableFolderId(folderId)
         val now = clock()
         val note = Note(
@@ -213,6 +240,7 @@ class NotesRepository(
                 )
             },
             isPinned = false,
+            paperStyle = paperStyle,
             createdAt = now,
             updatedAt = now,
             deletedAt = null,
@@ -222,7 +250,8 @@ class NotesRepository(
         return note
     }
 
-    fun createNote(folderId: String): Note = createNoteWithBlocks(folderId = folderId, blocks = emptyList())
+    fun createNote(folderId: String, paperStyle: PaperStyle = PaperStyle.BLANK): Note =
+        createNoteWithBlocks(folderId = folderId, blocks = emptyList(), paperStyle = paperStyle)
 
     fun saveNote(note: Note) {
         if (note.isEffectivelyEmpty() && note.deletedAt == null) {
@@ -336,20 +365,6 @@ class NotesRepository(
         }
     }
 
-    fun toggleChecklistItem(noteId: String, blockId: String) {
-        val note = _notes.value.firstOrNull { it.id == noteId } ?: return
-        val updatedBlocks = note.blocks.map { block ->
-            if (block is NoteBlock.ChecklistBlock && block.id == blockId) {
-                block.copy(isChecked = !block.isChecked)
-            } else {
-                block
-            }
-        }
-        val updated = note.copy(blocks = updatedBlocks, updatedAt = clock())
-        _notes.value = upsertSortedNote(_notes.value, updated)
-        persist { storage.upsertNote(updated) }
-    }
-
     private fun persist(block: () -> Unit) {
         if (isImmediate) {
             block()
@@ -407,6 +422,58 @@ class NotesRepository(
     fun getNote(noteId: String): Note? = _notes.value.firstOrNull { it.id == noteId }
 
     fun getFolder(folderId: String): Folder? = _folders.value.firstOrNull { it.id == folderId }
+
+    fun recentNotes(limit: Int = 3): List<Note> =
+        _notes.value.asSequence()
+            .filter { it.deletedAt == null }
+            .sortedByDescending { it.updatedAt }
+            .take(limit)
+            .toList()
+
+    fun collectAttachments(unlockedNoteIds: Set<String> = emptySet()): List<AttachmentEntry> {
+        val entries = mutableListOf<AttachmentEntry>()
+        _notes.value.asSequence()
+            .filter { it.deletedAt == null && (!it.isLocked || it.id in unlockedNoteIds) }
+            .sortedByDescending { it.updatedAt }
+            .forEach { note ->
+                val title = note.displayTitle()
+                note.blocks.forEach { block ->
+                    when (block) {
+                        is NoteBlock.ImageBlock -> entries += AttachmentEntry(
+                            id = block.id,
+                            noteId = note.id,
+                            noteTitle = title,
+                            kind = AttachmentKind.PHOTO,
+                            updatedAt = note.updatedAt,
+                            imagePath = block.filePath,
+                            caption = block.caption,
+                        )
+                        is NoteBlock.SketchBlock -> if (block.strokes.isNotEmpty()) {
+                            entries += AttachmentEntry(
+                                id = block.id,
+                                noteId = note.id,
+                                noteTitle = title,
+                                kind = AttachmentKind.SKETCH,
+                                updatedAt = note.updatedAt,
+                                sketchBlock = block,
+                            )
+                        }
+                        is NoteBlock.AudioBlock -> entries += AttachmentEntry(
+                            id = block.id,
+                            noteId = note.id,
+                            noteTitle = title,
+                            kind = AttachmentKind.AUDIO,
+                            updatedAt = note.updatedAt,
+                            audioPath = block.filePath,
+                            durationMs = block.durationMs,
+                            caption = block.label,
+                        )
+                        else -> Unit
+                    }
+                }
+            }
+        return entries
+    }
 
     fun notesForFolder(folderId: String, unlockedNoteIds: Set<String> = emptySet()): List<Note> {
         val folder = getFolder(folderId)
@@ -489,3 +556,23 @@ enum class SearchFilter(val label: String) {
     PINNED("Pinned"),
     CHECKLISTS("Checklists"),
 }
+
+enum class AttachmentKind(val label: String) {
+    ALL("All"),
+    PHOTO("Photos"),
+    SKETCH("Sketches"),
+    AUDIO("Audio"),
+}
+
+data class AttachmentEntry(
+    val id: String,
+    val noteId: String,
+    val noteTitle: String,
+    val kind: AttachmentKind,
+    val updatedAt: Long,
+    val imagePath: String? = null,
+    val sketchBlock: NoteBlock.SketchBlock? = null,
+    val audioPath: String? = null,
+    val durationMs: Long = 0L,
+    val caption: String = "",
+)

@@ -152,4 +152,55 @@ class NoteEditorEngineTest {
         )
         assertEquals(4, snapToLineIfStraight(curved).size)
     }
+
+    @Test
+    fun `dashed and quote styles continue on enter and exit cleanly on empty enter`() {
+        val dashed = NoteBlock.TextBlock(id = "d1", style = BlockStyle.DASHED, text = "Item 1")
+        val quote = NoteBlock.TextBlock(id = "q1", style = BlockStyle.QUOTE, text = "Line 1")
+        val engine = NoteEditorEngine(Note(folderId = "f", blocks = listOf(dashed, quote)))
+
+        val d2Id = engine.updateBlockText("d1", "Item 1\n")!!
+        val d2 = engine.currentNote.blocks.first { it.id == d2Id } as NoteBlock.TextBlock
+        assertEquals(BlockStyle.DASHED, d2.style)
+
+        engine.updateBlockText(d2Id, "\n")
+        val exitedDashed = engine.currentNote.blocks.first { it.id == d2Id } as NoteBlock.TextBlock
+        assertEquals(BlockStyle.BODY, exitedDashed.style)
+
+        val q2Id = engine.updateBlockText("q1", "Line 1\n")!!
+        val q2 = engine.currentNote.blocks.first { it.id == q2Id } as NoteBlock.TextBlock
+        assertEquals(BlockStyle.QUOTE, q2.style)
+
+        engine.updateBlockText(q2Id, "\n")
+        val exitedQuote = engine.currentNote.blocks.first { it.id == q2Id } as NoteBlock.TextBlock
+        assertEquals(BlockStyle.BODY, exitedQuote.style)
+    }
+
+    @Test
+    fun `indentBlock clamps levels 0 to 4 and find replace supports single and bulk undo`() {
+        val body = NoteBlock.TextBlock(id = "b1", style = BlockStyle.DASHED, text = "foo bar foo")
+        val check1 = NoteBlock.ChecklistBlock(id = "c1", text = "Task 1", isChecked = true)
+        val check2 = NoteBlock.ChecklistBlock(id = "c2", text = "Task 2", isChecked = false)
+        val engine = NoteEditorEngine(Note(folderId = "f", blocks = listOf(body, check1, check2)))
+
+        repeat(6) { engine.indentBlock("b1", +1) }
+        assertEquals(Note.MAX_INDENT, (engine.currentNote.blocks[0] as NoteBlock.TextBlock).indentLevel)
+        assertTrue(engine.indentBlock("c1", +1))
+        assertEquals(1, (engine.currentNote.blocks[1] as NoteBlock.ChecklistBlock).indentLevel)
+        repeat(6) { engine.indentBlock("b1", -1) }
+        assertEquals(0, (engine.currentNote.blocks[0] as NoteBlock.TextBlock).indentLevel)
+
+        assertTrue(engine.replaceMatch(FindMatch("b1", 0, 3), "baz"))
+        assertEquals("baz bar foo", engine.currentNote.blocks[0].text)
+        assertEquals(1, engine.replaceAllMatches("foo", "qux"))
+        assertEquals("baz bar qux", engine.currentNote.blocks[0].text)
+        assertTrue(engine.undo())
+        assertEquals("baz bar foo", engine.currentNote.blocks[0].text)
+
+        engine.uncheckAllChecklists()
+        assertFalse(engine.currentNote.hasCheckedItems())
+        engine.toggleChecklist("c1")
+        engine.deleteCheckedItems()
+        assertEquals(listOf("b1", "c2"), engine.currentNote.blocks.map { it.id })
+    }
 }

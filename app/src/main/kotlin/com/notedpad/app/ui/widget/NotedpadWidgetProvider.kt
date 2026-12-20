@@ -13,10 +13,6 @@ import com.notedpad.app.R
 import com.notedpad.app.data.local.SqliteNotesStorage
 import java.util.concurrent.Executors
 
-/**
- * Lightweight native home-screen widget displaying pinned & recent notes
- * with one-tap New Note compose and direct deep-links into MainActivity.
- */
 class NotedpadWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(

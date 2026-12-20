@@ -194,4 +194,33 @@ class NoteFeaturesEngineTest {
         val trashed = repo.notesForFolder(SqliteNotesStorage.SYSTEM_RECENTLY_DELETED_ID)
         assertEquals(1, trashed.size)
     }
+
+    @Test
+    fun `web link parser extracts normalized urls and handles plain text`() {
+        val text = "Docs: https://developer.android.com/jetpack and example.com/notes."
+        val urls = WebLinkParser.extractUrls(text)
+        assertEquals(2, urls.size)
+        assertEquals("https://developer.android.com/jetpack", urls[0].url)
+        assertEquals("developer.android.com", urls[0].host)
+        assertEquals("https://example.com/notes", urls[1].url)
+        assertEquals("example.com", urls[1].host)
+        assertTrue(WebLinkParser.extractUrls("plain sentence v2.0 without url").isEmpty())
+    }
+
+    @Test
+    fun `note bucketer places unpinned notes into TimeBucket ALL when groupByDate is false`() {
+        val now = 1_700_000_000_000L
+        val pinned = Note(id = "p", folderId = "f", isPinned = true, updatedAt = now - 90_000_000_000L)
+        val old = Note(id = "o", folderId = "f", isPinned = false, updatedAt = now - 90_000_000_000L)
+        val recent = Note(id = "r", folderId = "f", isPinned = false, updatedAt = now)
+
+        val flat = NoteBucketer.groupNotes(
+            notes = listOf(old, recent, pinned),
+            nowMillis = now,
+            groupPinnedSeparately = true,
+            groupByDate = false,
+        )
+        assertEquals(listOf(TimeBucket.PINNED, TimeBucket.ALL), flat.map { it.bucket })
+        assertEquals(listOf("r", "o"), flat[1].notes.map { it.id })
+    }
 }

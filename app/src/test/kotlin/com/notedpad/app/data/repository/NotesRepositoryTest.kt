@@ -212,4 +212,37 @@ class NotesRepositoryTest {
         repo.awaitLoaded()
         assertNotNull(repo.getNote("widget_note"))
     }
+
+    @Test
+    fun `moveFolderOrder swaps siblings and collectAttachments respects lock state`() {
+        val repo = NotesRepository(InMemoryNoteStorage(baseFolders()), clock = { now })
+        val work = repo.createFolder("Work")!!
+        val study = repo.createFolder("Study")!!
+        val before = repo.folders.value.filter { !it.isSystem && it.parentId == null }.map { it.id }
+        assertTrue(before.indexOf(work.id) < before.indexOf(study.id))
+
+        repo.moveFolderOrder(study.id, -1)
+        val after = repo.folders.value.filter { !it.isSystem && it.parentId == null }.map { it.id }
+        assertTrue(after.indexOf(study.id) < after.indexOf(work.id))
+
+        val n1 = repo.createNoteWithBlocks(
+            folderId = work.id,
+            blocks = listOf(
+                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Public"),
+                NoteBlock.ImageBlock(filePath = "/tmp/a.jpg"),
+            ),
+        )
+        val n2 = repo.createNoteWithBlocks(
+            folderId = study.id,
+            blocks = listOf(
+                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Secret"),
+                NoteBlock.AudioBlock(filePath = "/tmp/b.m4a", durationMs = 3000L),
+            ),
+        )
+        repo.saveNote(n2.copy(isLocked = true))
+
+        assertEquals(listOf(n2.id, n1.id), repo.recentNotes(limit = 3).map { it.id })
+        assertEquals(1, repo.collectAttachments(unlockedNoteIds = emptySet()).size)
+        assertEquals(2, repo.collectAttachments(unlockedNoteIds = setOf(n2.id)).size)
+    }
 }

@@ -2,12 +2,17 @@ package com.notedpad.app.ui.folders
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.notedpad.app.data.local.AppPreferences
+import com.notedpad.app.data.local.AppSettings
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
+import com.notedpad.app.data.model.NoteSortOrder
+import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SmartFolderRule
 import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.data.model.TagWithCount
+import com.notedpad.app.data.repository.AttachmentEntry
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.repository.SearchFilter
 import com.notedpad.app.data.security.NoteLockManager
@@ -43,6 +48,11 @@ data class FoldersUiState(
     val unlockedNoteIds: Set<String> = emptySet(),
     val isSelecting: Boolean = false,
     val selectedFolderIds: Set<String> = emptySet(),
+    val recentNotes: List<Note> = emptyList(),
+    val attachmentsCount: Int = 0,
+    val settings: AppSettings = AppSettings(),
+    val hasPasscode: Boolean = false,
+    val biometricEnabled: Boolean = false,
 )
 
 private data class FoldersExtras(
@@ -51,11 +61,13 @@ private data class FoldersExtras(
     val collapsed: Set<String>,
     val selecting: Boolean,
     val selected: Set<String>,
+    val settings: AppSettings,
 )
 
 class FoldersViewModel(
     private val repository: NotesRepository,
     private val lockManager: NoteLockManager,
+    private val appPreferences: AppPreferences? = null,
 ) : ViewModel() {
 
     private val vmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -67,6 +79,7 @@ class FoldersViewModel(
     private val collapsedFolderIds = MutableStateFlow<Set<String>>(emptySet())
     private val isSelecting = MutableStateFlow(false)
     private val selectedFolderIds = MutableStateFlow<Set<String>>(emptySet())
+    private val fallbackSettings = MutableStateFlow(AppSettings())
 
     val uiState: StateFlow<FoldersUiState> = combine(
         repository.foldersWithCounts,
@@ -92,6 +105,10 @@ class FoldersViewModel(
             searchResults = results,
             folderNameMap = folders.associate { it.folder.id to it.folder.name },
             unlockedNoteIds = unlocked,
+            recentNotes = repository.recentNotes(3),
+            attachmentsCount = repository.collectAttachments(unlocked).size,
+            hasPasscode = lockManager.hasPasscode.value,
+            biometricEnabled = lockManager.biometricEnabled.value,
         )
     }.combine(
         combine(
@@ -101,7 +118,9 @@ class FoldersViewModel(
             isSelecting,
             selectedFolderIds,
         ) { f, u, c, s, ids ->
-            FoldersExtras(f, u, c, s, ids)
+            FoldersExtras(f, u, c, s, ids, AppSettings())
+        }.combine(appPreferences?.settings ?: fallbackSettings) { ex, prefs ->
+            ex.copy(settings = prefs)
         },
     ) { state, extras ->
         val results = if (state.isSearchActive) {
@@ -119,6 +138,11 @@ class FoldersViewModel(
             unlockedNoteIds = extras.unlocked,
             isSelecting = extras.selecting,
             selectedFolderIds = extras.selected intersect existingIds,
+            recentNotes = repository.recentNotes(3),
+            attachmentsCount = repository.collectAttachments(extras.unlocked).size,
+            settings = extras.settings,
+            hasPasscode = lockManager.hasPasscode.value,
+            biometricEnabled = lockManager.biometricEnabled.value,
         )
     }.stateIn(vmScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
 
@@ -190,6 +214,33 @@ class FoldersViewModel(
         repository.deleteFolder(folderId)
     }
 
+    fun moveFolderOrder(folderId: String, delta: Int) {
+        repository.moveFolderOrder(folderId, delta)
+    }
+
+    fun collectAttachments(): List<AttachmentEntry> =
+        repository.collectAttachments(lockManager.unlockedNoteIds.value)
+
+    fun setDefaultSortOrder(order: NoteSortOrder) {
+        appPreferences?.setDefaultSortOrder(order)
+    }
+
+    fun setDefaultPaperStyle(style: PaperStyle) {
+        appPreferences?.setDefaultPaperStyle(style)
+    }
+
+    fun setAutoSortChecklist(enabled: Boolean) {
+        appPreferences?.setAutoSortChecklist(enabled)
+    }
+
+    fun setGroupByDate(enabled: Boolean) {
+        appPreferences?.setGroupByDate(enabled)
+    }
+
+    fun clearPasscode() {
+        lockManager.clearPasscode()
+    }
+
     fun createQuickNote(targetFolderId: String? = null): Note {
         val folderId = targetFolderId ?: repository.folders.value
             .firstOrNull {
@@ -198,7 +249,10 @@ class FoldersViewModel(
                     it.systemType != SystemFolderType.RECENTLY_DELETED
             }
             ?.id.orEmpty()
-        return repository.createNote(folderId)
+        return repository.createNote(
+            folderId = folderId,
+            paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+        )
     }
 
     private fun buildFolderTreeRows(
@@ -237,9 +291,10 @@ class FoldersViewModel(
     class Factory(
         private val repository: NotesRepository,
         private val lockManager: NoteLockManager,
+        private val appPreferences: AppPreferences? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            FoldersViewModel(repository, lockManager) as T
+            FoldersViewModel(repository, lockManager, appPreferences) as T
     }
 }

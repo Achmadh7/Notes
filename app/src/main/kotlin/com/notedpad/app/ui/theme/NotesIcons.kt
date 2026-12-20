@@ -9,10 +9,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/**
- * Hand-crafted SF Symbols–inspired vector icons built from scratch so every glyph
- * matches Apple Notes proportions and stroke weights without external icon libraries.
- */
 object NotesIcons {
 
     val Folder: ImageVector by lazy {
@@ -950,6 +946,32 @@ object NotesIcons {
                 lineTo(17.5f, 19f)
                 lineTo(13.8f, 19f)
                 close()
+            }
+        }
+    }
+
+    val Settings: ImageVector by lazy {
+        vector("Settings") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 7f)
+                lineTo(14f, 7f)
+                moveTo(18f, 7f)
+                lineTo(20f, 7f)
+                moveTo(16f, 5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 16f, 9f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 16f, 5f)
+                moveTo(4f, 17f)
+                lineTo(7f, 17f)
+                moveTo(11f, 17f)
+                lineTo(20f, 17f)
+                moveTo(9f, 15f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 9f, 19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 9f, 15f)
             }
         }
     }

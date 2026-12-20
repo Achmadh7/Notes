@@ -2,12 +2,14 @@ package com.notedpad.app.ui.notes
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteBucketer
 import com.notedpad.app.data.model.NoteSection
 import com.notedpad.app.data.model.NoteSortOrder
 import com.notedpad.app.data.model.NotesViewMode
+import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.data.model.TagWithCount
 import com.notedpad.app.data.repository.NotesRepository
@@ -37,6 +39,7 @@ data class NotesListUiState(
     val sections: List<NoteSection> = emptyList(),
     val viewMode: NotesViewMode = NotesViewMode.LIST,
     val sortOrder: NoteSortOrder = NoteSortOrder.DATE_EDITED,
+    val groupByDate: Boolean = true,
     val isSearchActive: Boolean = false,
     val searchQuery: String = "",
     val searchFilter: SearchFilter = SearchFilter.ALL,
@@ -54,6 +57,7 @@ class NotesListViewModel(
     private val initialTag: String? = null,
     private val repository: NotesRepository,
     private val lockManager: NoteLockManager,
+    private val appPreferences: AppPreferences? = null,
 ) : ViewModel() {
 
     private val vmScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -63,7 +67,8 @@ class NotesListViewModel(
         if (!initialTag.isNullOrBlank()) setOf(initialTag.lowercase()) else emptySet(),
     )
     private val viewMode = MutableStateFlow(NotesViewMode.LIST)
-    private val sortOrder = MutableStateFlow(NoteSortOrder.DATE_EDITED)
+    private val sortOrder = MutableStateFlow(appPreferences?.settings?.value?.defaultSortOrder ?: NoteSortOrder.DATE_EDITED)
+    private val groupByDate = MutableStateFlow(appPreferences?.settings?.value?.groupByDate ?: true)
     private val isSearchActive = MutableStateFlow(false)
     private val searchQuery = MutableStateFlow("")
     private val searchFilter = MutableStateFlow(SearchFilter.ALL)
@@ -142,6 +147,7 @@ class NotesListViewModel(
             nowMillis = System.currentTimeMillis(),
             sortOrder = base.sortOrder,
             groupPinnedSeparately = !base.isTrash,
+            groupByDate = groupByDate.value,
         )
         val computedTitle = when {
             isTagMode && activeTags.size == 1 -> "#${activeTags.first()}"
@@ -151,6 +157,7 @@ class NotesListViewModel(
         }
         base.copy(
             headerTitle = computedTitle,
+            groupByDate = groupByDate.value,
             selectedTags = activeTags,
             availableTags = snap.extra.availableTags,
             totalCount = rawNotes.size,
@@ -201,6 +208,12 @@ class NotesListViewModel(
         sortOrder.value = order
     }
 
+    fun toggleGroupByDate() {
+        val next = !groupByDate.value
+        groupByDate.value = next
+        appPreferences?.setGroupByDate(next)
+    }
+
     fun setSearchActive(active: Boolean) {
         isSearchActive.value = active
         if (!active) {
@@ -233,7 +246,10 @@ class NotesListViewModel(
         selectedNoteIds.value = visibleIds
     }
 
-    fun createNewNote(): Note = repository.createNote(folderId)
+    fun createNewNote(): Note = repository.createNote(
+        folderId = folderId,
+        paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+    )
 
     fun togglePin(noteId: String) = repository.togglePin(noteId)
 
@@ -287,9 +303,10 @@ class NotesListViewModel(
         private val repository: NotesRepository,
         private val lockManager: NoteLockManager,
         private val initialTag: String? = null,
+        private val appPreferences: AppPreferences? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            NotesListViewModel(folderId, initialTag, repository, lockManager) as T
+            NotesListViewModel(folderId, initialTag, repository, lockManager, appPreferences) as T
     }
 }

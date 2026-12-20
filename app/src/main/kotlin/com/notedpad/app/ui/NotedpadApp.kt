@@ -3,8 +3,10 @@ package com.notedpad.app.ui
 import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.NoteBlock
+import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.ui.editor.NoteMediaStorage
 import androidx.compose.animation.slideInHorizontally
@@ -80,6 +82,7 @@ sealed interface AppLaunchAction {
 fun NotedpadApp(
     repository: NotesRepository,
     lockManager: NoteLockManager,
+    appPreferences: AppPreferences? = null,
     launchAction: AppLaunchAction? = null,
     onLaunchActionConsumed: () -> Unit = {},
 ) {
@@ -91,7 +94,10 @@ fun NotedpadApp(
         repository.awaitLoaded()
         when (action) {
             AppLaunchAction.NewNote -> {
-                val created = repository.createNote("")
+                val created = repository.createNote(
+                    folderId = "",
+                    paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+                )
                 navController.navigate(Routes.editor(created.id))
             }
             AppLaunchAction.OpenSearch -> {
@@ -118,7 +124,10 @@ fun NotedpadApp(
                         add(NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""))
                     }
                 }
-                val created = repository.createNoteWithBlocks(blocks = blocks)
+                val created = repository.createNoteWithBlocks(
+                    blocks = blocks,
+                    paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+                )
                 navController.navigate(Routes.editor(created.id))
             }
             is AppLaunchAction.ShareImage -> {
@@ -130,6 +139,7 @@ fun NotedpadApp(
                             NoteBlock.ImageBlock(filePath = savedPath),
                             NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
                         ),
+                        paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
                     )
                     navController.navigate(Routes.editor(created.id))
                 }
@@ -205,7 +215,7 @@ fun NotedpadApp(
         ) {
             composable(Routes.FOLDERS) {
                 val vm: FoldersViewModel = viewModel(
-                    factory = FoldersViewModel.Factory(repository, lockManager),
+                    factory = FoldersViewModel.Factory(repository, lockManager, appPreferences),
                 )
                 CompositionLocalProvider(LocalAppAnimatedVisibility provides this@composable) {
                 FoldersScreen(
@@ -235,6 +245,7 @@ fun NotedpadApp(
                         repository = repository,
                         lockManager = lockManager,
                         initialTag = tag,
+                        appPreferences = appPreferences,
                     ),
                 )
                 CompositionLocalProvider(LocalAppAnimatedVisibility provides this@composable) {
@@ -262,7 +273,7 @@ fun NotedpadApp(
                 val openSearch = backStackEntry.arguments?.getBoolean("openSearch") ?: false
                 val vm: NotesListViewModel = viewModel(
                     key = "notes_vm_$folderId",
-                    factory = NotesListViewModel.Factory(folderId, repository, lockManager),
+                    factory = NotesListViewModel.Factory(folderId, repository, lockManager, appPreferences = appPreferences),
                 )
                 CompositionLocalProvider(LocalAppAnimatedVisibility provides this@composable) {
                 NotesListScreen(
@@ -283,7 +294,7 @@ fun NotedpadApp(
                 val noteId = backStackEntry.arguments?.getString("noteId").orEmpty()
                 val vm: NoteEditorViewModel = viewModel(
                     key = "editor_vm_$noteId",
-                    factory = NoteEditorViewModel.Factory(noteId, repository, lockManager),
+                    factory = NoteEditorViewModel.Factory(noteId, repository, lockManager, appPreferences),
                 )
                 CompositionLocalProvider(LocalAppAnimatedVisibility provides this@composable) {
                 NoteEditorScreen(
@@ -293,6 +304,9 @@ fun NotedpadApp(
                         if (targetNoteId != noteId) {
                             navController.navigate(Routes.editor(targetNoteId))
                         }
+                    },
+                    onShowInFolder = { destFolderId ->
+                        navController.navigate(Routes.notesList(destFolderId))
                     },
                 )
                 }

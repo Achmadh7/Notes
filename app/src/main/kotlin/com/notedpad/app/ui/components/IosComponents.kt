@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -34,7 +36,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -56,12 +57,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -77,6 +74,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.notedpad.app.data.model.Folder
+import com.notedpad.app.data.repository.SearchFilter
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
 import kotlinx.coroutines.launch
@@ -159,6 +157,25 @@ fun IosHairlineDivider(
     )
 }
 
+fun buildSearchLayerOptions(
+    activeFilter: SearchFilter,
+    onSelect: (SearchFilter) -> Unit,
+): List<IosSearchLayerOption> = SearchFilter.entries.map { filter ->
+    val icon = when (filter) {
+        SearchFilter.ALL -> NotesIcons.ListView
+        SearchFilter.PINNED -> NotesIcons.Pin
+        SearchFilter.CHECKLISTS -> NotesIcons.Checklist
+    }
+    IosSearchLayerOption(
+        key = filter.name,
+        label = filter.label,
+        icon = icon,
+        selected = activeFilter == filter,
+        isDefault = filter == SearchFilter.ALL,
+        onClick = { onSelect(filter) },
+    )
+}
+
 @Composable
 fun IosSearchPillContent(
     query: String,
@@ -167,30 +184,36 @@ fun IosSearchPillContent(
     onActivate: () -> Unit,
     onCancel: () -> Unit,
     placeholder: String = "Search",
-    activeLayerLabel: String? = null,
-    onClearLayer: (() -> Unit)? = null,
-    showCancelText: Boolean = true,
 ) {
     val colors = NotesTheme.colors
     val typography = NotesTheme.typography
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(isActive) {
         if (isActive) {
             withFrameNanos {}
             runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
         }
     }
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .clickable(
-                enabled = !isActive,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onActivate,
-            ),
+                onClick = {
+                    if (!isActive) {
+                        onActivate()
+                    } else {
+                        runCatching { focusRequester.requestFocus() }
+                        keyboardController?.show()
+                    }
+                },
+            )
+            .padding(start = 16.dp, end = if (isActive) 6.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -202,49 +225,14 @@ fun IosSearchPillContent(
         Spacer(modifier = Modifier.width(8.dp))
 
         val pillReducedMotion = NotesTheme.reducedMotion
-        var lastLayerLabel by remember { mutableStateOf(activeLayerLabel) }
-        SideEffect { if (!activeLayerLabel.isNullOrBlank()) lastLayerLabel = activeLayerLabel }
-        val shownLayerLabel = if (!activeLayerLabel.isNullOrBlank()) activeLayerLabel else lastLayerLabel
-        AnimatedVisibility(
-            visible = isActive && !activeLayerLabel.isNullOrBlank(),
-            enter = IosMotion.slotEnter(pillReducedMotion),
-            exit = IosMotion.slotExit(pillReducedMotion),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    modifier = Modifier
-                        .clip(IosShapes.Pill)
-                        .background(colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.16f))
-                        .clickable(enabled = onClearLayer != null) { onClearLayer?.invoke() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    BasicText(
-                        text = shownLayerLabel.orEmpty(),
-                        style = typography.caption.copy(
-                            color = colors.accentGold,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        maxLines = 1,
-                    )
-                    Image(
-                        imageVector = NotesIcons.Close,
-                        contentDescription = "Clear filter",
-                        colorFilter = ColorFilter.tint(colors.accentGold),
-                        modifier = Modifier.size(11.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-        }
-
         AnimatedContent(
             targetState = isActive,
             transitionSpec = {
                 fadeIn(IosMotion.fastFade(pillReducedMotion)) togetherWith fadeOut(IosMotion.fastExit(pillReducedMotion))
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
             contentAlignment = Alignment.CenterStart,
             label = "SearchPillField",
         ) { active ->
@@ -258,77 +246,62 @@ fun IosSearchPillContent(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {}),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onPreviewKeyEvent { event ->
-                            if (
-                                event.type == KeyEventType.KeyDown &&
-                                event.key == Key.Backspace &&
-                                query.isEmpty() &&
-                                !activeLayerLabel.isNullOrBlank() &&
-                                onClearLayer != null
-                            ) {
-                                onClearLayer()
-                                true
-                            } else {
-                                false
-                            }
-                        },
+                        .fillMaxSize()
+                        .focusRequester(focusRequester),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) {
-                            BasicText(
-                                text = placeholder,
-                                style = typography.callout.copy(color = colors.labelSecondary),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (query.isEmpty()) {
+                                BasicText(
+                                    text = placeholder,
+                                    style = typography.callout.copy(color = colors.labelSecondary),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            inner()
                         }
-                        inner()
                     },
                 )
             } else {
-                BasicText(
-                    text = placeholder,
-                    style = typography.callout.copy(color = colors.labelSecondary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicText(
+                        text = placeholder,
+                        style = typography.callout.copy(color = colors.labelSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
 
         AnimatedVisibility(
-            visible = isActive && query.isNotEmpty(),
+            visible = isActive,
             enter = IosMotion.popEnter(pillReducedMotion),
             exit = IosMotion.popExit(pillReducedMotion),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    imageVector = NotesIcons.XmarkCircleFill,
-                    contentDescription = "Clear",
-                    colorFilter = ColorFilter.tint(colors.labelSecondary),
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clickable(onClick = { onQueryChange("") }),
-                )
-                if (showCancelText) Spacer(modifier = Modifier.width(8.dp))
-            }
-        }
-
-        AnimatedVisibility(
-            visible = isActive && showCancelText,
-            enter = IosMotion.popEnter(pillReducedMotion),
-            exit = IosMotion.popExit(pillReducedMotion),
-        ) {
-            BasicText(
-                text = "Cancel",
-                style = typography.headline.copy(
-                    color = colors.accentGold,
-                    fontWeight = FontWeight.Medium,
-                ),
+            Box(
                 modifier = Modifier
-                    .clickable(onClick = onCancel)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-            )
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable {
+                        if (query.isNotEmpty()) onQueryChange("") else onCancel()
+                    }
+                    .semantics { role = Role.Button },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    imageVector = if (query.isNotEmpty()) NotesIcons.XmarkCircleFill else NotesIcons.Close,
+                    contentDescription = if (query.isNotEmpty()) "Clear" else "Close Search",
+                    colorFilter = ColorFilter.tint(colors.labelSecondary),
+                    modifier = Modifier.size(if (query.isNotEmpty()) 18.dp else 15.dp),
+                )
+            }
         }
     }
 }
@@ -336,8 +309,6 @@ fun IosSearchPillContent(
 @Stable
 class IosOverlayController {
     private val entries = mutableStateListOf<Pair<Any, @Composable () -> Unit>>()
-
-    val hasEntries: Boolean get() = entries.isNotEmpty()
 
     fun show(key: Any, content: @Composable () -> Unit) {
         val index = entries.indexOfFirst { it.first === key }
@@ -364,7 +335,6 @@ fun IosDialogContainer(
     cardTintAlpha: Float? = null,
     cardBlurDp: Dp? = null,
     cardShape: CornerBasedShape = IosShapes.Dialog,
-    anchorTopPadding: Dp? = null,
     backdropBrightness: Float? = null,
     backdropContrast: Float? = null,
     backdropSaturation: Float? = null,
@@ -406,7 +376,6 @@ fun IosDialogContainer(
                 cardTintAlpha = cardTintAlpha,
                 cardBlurDp = cardBlurDp,
                 cardShape = cardShape,
-                anchorTopPadding = anchorTopPadding,
                 backdropBrightness = backdropBrightness,
                 backdropContrast = backdropContrast,
                 backdropSaturation = backdropSaturation,
@@ -433,7 +402,6 @@ fun IosDialogContainer(
                 cardTintAlpha = cardTintAlpha,
                 cardBlurDp = cardBlurDp,
                 cardShape = cardShape,
-                anchorTopPadding = anchorTopPadding,
                 backdropBrightness = backdropBrightness,
                 backdropContrast = backdropContrast,
                 backdropSaturation = backdropSaturation,
@@ -455,7 +423,6 @@ private fun IosDialogOverlayContent(
     cardTintAlpha: Float?,
     cardBlurDp: Dp?,
     cardShape: CornerBasedShape,
-    anchorTopPadding: Dp?,
     backdropBrightness: Float?,
     backdropContrast: Float?,
     backdropSaturation: Float?,
@@ -475,18 +442,12 @@ private fun IosDialogOverlayContent(
                 indication = null,
                 onClick = onDismiss,
             ),
-        contentAlignment = if (anchorTopPadding != null) Alignment.TopCenter else Alignment.Center,
+        contentAlignment = Alignment.Center,
     ) {
         IosSurfaceCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (anchorTopPadding != null) {
-                        Modifier.padding(top = anchorTopPadding, bottom = 16.dp, start = horizontalPadding, end = horizontalPadding)
-                    } else {
-                        Modifier.padding(horizontal = horizontalPadding)
-                    },
-                )
+                .padding(horizontal = horizontalPadding, vertical = 16.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale

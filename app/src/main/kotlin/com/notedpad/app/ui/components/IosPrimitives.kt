@@ -447,10 +447,7 @@ fun IosPlainPanel(
     )
 }
 
-/**
- * Tracks pointer contact position without consuming events so click/drag modifiers still fire.
- * Draws a localized radial glow inside `onDrawSurface` mimicking `Kyant0/AndroidLiquidGlass`.
- */
+/** Tracks pointer position without consuming events so click and drag modifiers still fire. */
 private class InteractiveHighlightState {
     var pointerPosition by mutableStateOf(Offset.Unspecified)
 }
@@ -1241,10 +1238,6 @@ fun IosRangeSlider(
     }
 }
 
-/**
- * Draggable Liquid Glass toggle switch matching `Kyant0/AndroidLiquidGlass`'s `LiquidToggle`:
- * resting white frosted capsule morphs into a magnified refractive clear droplet mid-drag/spring.
- */
 @Composable
 fun IosLiquidToggle(
     checked: Boolean,
@@ -2329,6 +2322,7 @@ data class IosSearchLayerOption(
     val label: String,
     val icon: ImageVector,
     val selected: Boolean,
+    val isDefault: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -2337,10 +2331,7 @@ fun IosSearchBottomBar(
     isSearchActive: Boolean,
     onActionClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isCompact: Boolean = false,
-    queryIsEmpty: Boolean = true,
     layers: List<IosSearchLayerOption> = emptyList(),
-    layersDelayMs: Long = 600L,
     backdrop: Backdrop? = null,
     searchContent: @Composable RowScope.() -> Unit,
     actionIcon: @Composable () -> Unit,
@@ -2351,19 +2342,9 @@ fun IosSearchBottomBar(
     val resolvedBackdrop = currentLiquidBackdrop(backdrop)
     val visibleLayers = remember(layers) { layers.take(4) }
 
-    var showLayers by remember { mutableStateOf(false) }
-    LaunchedEffect(isSearchActive, queryIsEmpty, visibleLayers.size, layersDelayMs, reducedMotion) {
-        if (isSearchActive && queryIsEmpty && visibleLayers.isNotEmpty()) {
-            if (!reducedMotion && layersDelayMs > 0L) delay(layersDelayMs)
-            showLayers = true
-        } else {
-            showLayers = false
-        }
-    }
-
     val searchHighlight = remember { InteractiveHighlightState() }
     val searchSwell by animateFloatAsState(
-        targetValue = if (isSearchActive && !reducedMotion) 1.018f else 1f,
+        targetValue = if (isSearchActive && !reducedMotion) 1.015f else 1f,
         animationSpec = IosMotion.fluidPressSpring(reducedMotion),
         label = "SearchActiveSwell",
     )
@@ -2398,88 +2379,106 @@ fun IosSearchBottomBar(
                             drawInteractiveHighlight(searchHighlight, 0.55f, colors.isDark)
                         }
                     },
-                )
-                .padding(horizontal = 16.dp),
+                ),
             verticalAlignment = Alignment.CenterVertically,
             content = searchContent,
         )
 
-        AnimatedVisibility(
-            visible = showLayers,
-            enter = fadeIn(IosMotion.fastFade(reducedMotion)) + expandHorizontally(IosMotion.fluidPressSpring(reducedMotion)),
-            exit = fadeOut(IosMotion.fastExit(reducedMotion)) + shrinkHorizontally(IosMotion.fastExit(reducedMotion)),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                visibleLayers.forEachIndexed { idx, layer ->
-                    val dropletT = remember { Animatable(if (reducedMotion) 1f else 0f) }
-                    LaunchedEffect(showLayers, reducedMotion) {
-                        if (!reducedMotion && showLayers) {
-                            delay((idx * 42).toLong())
-                            dropletT.animateTo(1f, IosMotion.fluidPressSpring(false))
-                        } else if (!showLayers) {
-                            dropletT.snapTo(if (reducedMotion) 1f else 0f)
+        val showFilterCapsule = isSearchActive && visibleLayers.isNotEmpty()
+        AnimatedContent(
+            targetState = when {
+                showFilterCapsule -> 1
+                !isSearchActive -> 0
+                else -> -1
+            },
+            transitionSpec = {
+                val enter = fadeIn(IosMotion.fastFade(reducedMotion)) +
+                    scaleIn(IosMotion.fluidPressSpring(reducedMotion), initialScale = 0.88f)
+                val exit = fadeOut(IosMotion.fastExit(reducedMotion)) +
+                    scaleOut(IosMotion.fastExit(reducedMotion), targetScale = 0.88f)
+                (enter togetherWith exit).using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.CenterEnd,
+            label = "SearchBarTrailingSlot",
+        ) { trailingMode ->
+            when (trailingMode) {
+                1 -> {
+                    Row(
+                        modifier = Modifier
+                            .height(IosRowHeights.Large)
+                            .liquidGlassSurface(
+                                shape = IosShapes.Pill,
+                                style = LiquidSurfaceStyle.Clear,
+                                backdrop = resolvedBackdrop,
+                                blurDp = 2.5.dp,
+                                refractionHeightDp = 16.dp,
+                                refractionAmountDp = 32.dp,
+                            )
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        visibleLayers.forEach { layer ->
+                            val pillFill = when {
+                                !layer.selected -> Color.Transparent
+                                layer.isDefault -> if (colors.isDark) {
+                                    Color.White.copy(alpha = 0.12f)
+                                } else {
+                                    Color.Black.copy(alpha = 0.08f)
+                                }
+                                else -> colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                            }
+                            val iconTint = when {
+                                !layer.selected -> colors.labelSecondary
+                                layer.isDefault -> colors.labelPrimary
+                                else -> colors.accentGold
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 42.dp, height = IosRowHeights.Large)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        layer.onClick()
+                                    }
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Tab
+                                        selected = layer.selected
+                                        contentDescription = layer.label
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(pillFill),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Image(
+                                        imageVector = layer.icon,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(iconTint),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
-                    val t = dropletT.value.coerceIn(0f, 1f)
-                    val activeColor = if (layer.selected) colors.accentGold.copy(alpha = if (colors.isDark) 0.24f else 0.18f) else null
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .liquidGlassSurface(
-                                shape = CircleShape,
-                                style = if (activeColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Clear,
-                                tintColor = activeColor,
-                                backdrop = resolvedBackdrop,
-                                blurDp = if (reducedMotion) 2.5.dp else (4.dp * (1f - t) + 2.dp),
-                                refractionHeightDp = 12.dp,
-                                refractionAmountDp = 24.dp,
-                                chromaticAberration = true,
-                                layerBlock = {
-                                    alpha = t
-                                    val s = 0.72f + 0.28f * t
-                                    scaleX = s
-                                    scaleY = s
-                                },
-                            )
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                layer.onClick()
-                            }
-                            .semantics(mergeDescendants = true) {
-                                role = Role.Tab
-                                selected = layer.selected
-                                contentDescription = layer.label
-                            },
-                        contentAlignment = Alignment.Center,
+                }
+                0 -> {
+                    IosPillButton(
+                        onClick = onActionClick,
+                        modifier = Modifier.size(IosRowHeights.Large),
+                        shape = CircleShape,
+                        backdrop = resolvedBackdrop,
                     ) {
-                        Image(
-                            imageVector = layer.icon,
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(
-                                if (layer.selected) colors.accentGold else colors.labelSecondary,
-                            ),
-                            modifier = Modifier.size(18.dp),
-                        )
+                        actionIcon()
                     }
                 }
-            }
-        }
-
-        AnimatedVisibility(
-            visible = !isSearchActive,
-            enter = fadeIn(IosMotion.fastFade(reducedMotion)) + expandHorizontally(IosMotion.standardSpring(reducedMotion), expandFrom = Alignment.Start),
-            exit = fadeOut(IosMotion.fastExit(reducedMotion)) + shrinkHorizontally(IosMotion.fastExit(reducedMotion), shrinkTowards = Alignment.Start),
-        ) {
-            IosPillButton(
-                onClick = onActionClick,
-                modifier = Modifier.size(IosRowHeights.Large),
-                shape = CircleShape,
-                backdrop = resolvedBackdrop,
-            ) {
-                actionIcon()
+                else -> Unit
             }
         }
     }

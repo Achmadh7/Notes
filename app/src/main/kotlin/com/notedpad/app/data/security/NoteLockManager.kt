@@ -170,6 +170,15 @@ class NoteLockManager(
         _unlockedNoteIds.value = emptySet()
     }
 
+    fun clearPasscode() {
+        store.clear()
+        _hasPasscode.value = false
+        _biometricEnabled.value = false
+        _unlockedNoteIds.value = emptySet()
+        failedAttempts = 0
+        lockedOutUntilMs = 0L
+    }
+
     companion object {
         const val MAX_FAILED_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MS = 30_000L

@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.local.SqliteNotesStorage
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.security.NoteLockManager
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
             mediaDirectory = File(applicationContext.filesDir, "note_media"),
         )
         lockManager = NoteLockManager(SharedPreferencesPasscodeStore(applicationContext))
+        val appPreferences = AppPreferences(applicationContext)
 
         setContent {
             val isDark = isSystemInDarkTheme()
@@ -62,10 +64,12 @@ class MainActivity : ComponentActivity() {
 
             val repo = remember { repository }
             val lockMgr = remember { lockManager }
+            val prefs = remember { appPreferences }
             NotedpadTheme(darkTheme = isDark) {
                 NotedpadApp(
                     repository = repo,
                     lockManager = lockMgr,
+                    appPreferences = prefs,
                     launchAction = pendingLaunchAction,
                     onLaunchActionConsumed = { pendingLaunchAction = null },
                 )

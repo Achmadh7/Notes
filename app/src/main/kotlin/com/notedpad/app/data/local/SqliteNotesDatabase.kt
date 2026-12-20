@@ -4,14 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
-import com.notedpad.app.data.model.InlineSpan
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SmartFolderRule
-import com.notedpad.app.data.model.SpanType
 import com.notedpad.app.data.model.SystemFolderType
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -136,6 +133,12 @@ class SqliteNotesStorage(context: Context) :
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE folders ADD COLUMN parent_id TEXT")
             db.execSQL("ALTER TABLE folders ADD COLUMN smart_filter_json TEXT")
+        }
+        if (oldVersion < 5) {
+            db.execSQL("DELETE FROM notes WHERE id IN ('seed_welcome', 'seed_groceries', 'seed_quick')")
+            db.execSQL(
+                "DELETE FROM folders WHERE id = 'folder_ideas' AND NOT EXISTS (SELECT 1 FROM notes WHERE folder_id = 'folder_ideas')",
+            )
         }
     }
 
@@ -313,14 +316,6 @@ class SqliteNotesStorage(context: Context) :
                 createdAt = now,
             ),
             Folder(
-                id = "folder_ideas",
-                name = "Ideas",
-                isSystem = false,
-                systemType = null,
-                sortOrder = 3,
-                createdAt = now,
-            ),
-            Folder(
                 id = SYSTEM_RECENTLY_DELETED_ID,
                 name = "Recently Deleted",
                 isSystem = true,
@@ -332,69 +327,11 @@ class SqliteNotesStorage(context: Context) :
         folders.forEach { folder ->
             db.insert("folders", null, folder.toContentValues())
         }
-
-        val welcomeNote = Note(
-            id = "seed_welcome",
-            folderId = DEFAULT_NOTES_FOLDER_ID,
-            isPinned = true,
-            createdAt = now - 30 * 60_000L,
-            updatedAt = now - 5 * 60_000L,
-            blocks = listOf(
-                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Welcome to Notedpad"),
-                NoteBlock.TextBlock(
-                    style = BlockStyle.BODY,
-                    text = "Built with Kotlin + Jetpack Compose with folders, tags, math notes, tables, sketches, and note links. #welcome #notes",
-                    spans = listOf(InlineSpan(11, 35, SpanType.HIGHLIGHT)),
-                ),
-                NoteBlock.TextBlock(style = BlockStyle.HEADING, text = "Try these interactions"),
-                NoteBlock.ChecklistBlock(text = "Search across notes from the bottom bar", isChecked = true),
-                NoteBlock.ChecklistBlock(text = "Switch List / Gallery view from the top ··· menu", isChecked = false),
-                NoteBlock.ChecklistBlock(text = "Tap Aa below to format Headings, Highlights, and Lists", isChecked = false),
-            ),
-        )
-
-        val groceryNote = Note(
-            id = "seed_groceries",
-            folderId = DEFAULT_NOTES_FOLDER_ID,
-            isPinned = false,
-            createdAt = now - 3 * 86_400_000L,
-            updatedAt = now - 2 * 86_400_000L,
-            blocks = listOf(
-                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Weekend Checklist"),
-                NoteBlock.TextBlock(style = BlockStyle.BODY, text = "Coffee run & kitchen restock #personal"),
-                NoteBlock.ChecklistBlock(text = "Espresso beans", isChecked = true),
-                NoteBlock.ChecklistBlock(text = "Sourdough bread", isChecked = false),
-                NoteBlock.ChecklistBlock(text = "Sparkling water", isChecked = false),
-            ),
-        )
-
-        val quickIdea = Note(
-            id = "seed_quick",
-            folderId = SYSTEM_QUICK_NOTES_ID,
-            isPinned = false,
-            createdAt = now - 10 * 86_400_000L,
-            updatedAt = now - 10 * 86_400_000L,
-            blocks = listOf(
-                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Quick Shader Note"),
-                NoteBlock.TextBlock(
-                    style = BlockStyle.BODY,
-                    text = "Edge refraction bends pixels outward along the SDF normal while RGB dispersion adds subtle prism glow. #ideas",
-                ),
-                NoteBlock.TextBlock(
-                    style = BlockStyle.MONOSPACED,
-                    text = "uvR = sample + normal * dispersion",
-                ),
-            ),
-        )
-
-        listOf(welcomeNote, groceryNote, quickIdea).forEach { note ->
-            db.insert("notes", null, note.toContentValues())
-        }
     }
 
     companion object {
         private const val DB_NAME = "notedpad_notes.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 5
 
         const val SYSTEM_ALL_NOTES_ID = "sys_all_notes"
         const val DEFAULT_NOTES_FOLDER_ID = "folder_notes"

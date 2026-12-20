@@ -8,15 +8,20 @@ Android note-taking app written in Kotlin and Jetpack Compose, modeled after App
 
 ## Features
 
-- Nested folders, rule-based smart folders (tags, pinned, locked, checklists, attachments), and a tag browser.
-- Block-based editor with checklists, collapsible headings, `[[note links]]`, inline math evaluation, tables (add/remove rows and columns, convert between tables and `|` or tab-separated text), photo attachments, voice memos (`RECORD_AUDIO`, stored locally as `.m4a`), paper styles (`Blank`, `Lines`, `Grid`), in-note search, and undo/redo.
-- Inline sketches with pen, highlighter, eraser, custom color picker, undo/redo across strokes and erases, straight-line snapping, and pinch zoom up to 3x.
-- Camera document capture through the system camera and `FileProvider`, with a contrast filter applied when saving (no OCR yet).
+- Nested folders, manual folder reordering in Edit mode, rule-based smart folders (tags, pinned, locked, checklists, attachments), and a tag browser.
+- Block-based editor with headings (collapsible), body text, monospaced blocks, bulleted, dashed, and numbered lists, block quotes, up to 4 indentation levels, checklists (with Uncheck All, Delete Checked, and auto-sort), `[[note links]]`, inline math evaluation, and clickable web links.
+- Tables (add or remove rows and columns, convert between tables and `|` or tab-separated text), photo attachments, and paper styles (`Blank`, `Lines`, `Grid`).
+- Inline sketches with pen, highlighter, eraser, custom color picker, undo and redo across strokes and erases, straight-line snapping, and pinch zoom up to 3x.
+- Voice memos (`RECORD_AUDIO`, stored locally as `.m4a`) with live amplitude bars, optional live transcription via Android `SpeechRecognizer`, and editable transcripts.
+- Camera document capture through the system camera and `FileProvider`, with a preview dialog supporting `Document`, `B&W`, and `Original` filter modes plus 90-degree rotation (no OCR yet).
+- Find and replace inside notes, multi-page A4 PDF export (`PdfDocument` + `FileProvider`), system print (`PrintManager`), Markdown sharing, and `Show in Folder` from the editor.
+- Recent Notes cards and an Attachment Browser (`All`, `Photos`, `Sketches`, `Audio`) that hides items inside locked notes until unlocked.
+- App Settings dialog for default sort order, default paper style, auto-sorting checked items, date grouping, and clearing the note lock passcode.
 - Android share target (`ACTION_SEND` for plain text and images), launcher shortcuts (`New Note` and `Search`), and a resizable home screen widget showing up to 4 pinned or recent notes.
 - Passcode and biometric note lock (`USE_BIOMETRIC`). Locked notes re-lock when the app moves to the background, five failed PIN guesses trigger a 30-second cooldown, and `android:allowBackup="false"` keeps notes and lock preferences out of Android backups.
 - Recently Deleted keeps removed notes for 30 days, with a slide-to-confirm empty trash bar and undo toasts. Unreferenced photo and audio files are removed on permanent delete, empty trash, and expired startup cleanup.
 - Search with filter droplets (`All`, `Pinned`, `Checklists`) that appear when the field is empty and collapse while typing.
-- List and gallery views sorted by date edited, date created, or title.
+- List and gallery views sorted by date edited, date created, or title, with optional date bucket grouping.
 - Backdrop blur, lens refraction, and rotation-vector tilt highlights on Android 12 and newer via `io.github.kyant0:backdrop:2.0.2`, with a tinted surface fallback on API 26 to 30.
 - Light, OLED dark (`#000000`), and system reduced-motion support.
 
@@ -29,7 +34,7 @@ Android note-taking app written in Kotlin and Jetpack Compose, modeled after App
 | Android | AGP `9.5.3`, `compileSdk 37.2`, `minSdk 26`, `targetSdk 37` |
 | Liquid Glass | [`io.github.kyant0:backdrop:2.0.2`](https://github.com/Kyant0/AndroidLiquidGlass) + sensor tilt highlights |
 | Architecture | Single-module MVVM (`ViewModel`, `StateFlow`, Navigation Compose `2.9.5`) |
-| Storage | Local SQLite, `kotlinx.serialization-json 1.11.0` |
+| Storage | Local SQLite, `SharedPreferences`, `kotlinx.serialization-json 1.11.0` |
 | Tests | JUnit `4.13.2`, `kotlinx-coroutines-test 1.10.2` |
 
 ## Structure
@@ -38,15 +43,15 @@ Android note-taking app written in Kotlin and Jetpack Compose, modeled after App
 app/src/main/kotlin/com/notedpad/app/
 ├── MainActivity.kt
 ├── data/
-│   ├── local/        # SQLite database
-│   ├── model/        # Notes, folders, blocks, smart-folder rules
-│   ├── repository/   # NotesRepository and search filters
-│   └── security/     # NoteLockManager and passcode storage
+│   ├── local/        # SQLite database and app preferences
+│   ├── model/        # Notes, folders, blocks, smart-folder rules, math and link parsers
+│   ├── repository/   # NotesRepository, attachment index, and search filters
+│   └── security/   # NoteLockManager and passcode storage
 └── ui/
     ├── NotedpadApp.kt
     ├── components/   # Liquid Glass surface (backdrop + tilt), glass primitives, dialogs, date formatting
-    ├── editor/       # Editor screen, formatting sheet, audio/sketch/table blocks, find bar
-    ├── folders/      # Folders screen, smart-folder dialog, tag browser
+    ├── editor/       # Editor screen, formatting sheet, PDF/print exporter, audio/sketch/scan/table blocks, find and replace bar
+    ├── folders/      # Folders screen, attachment browser, settings dialog, smart-folder dialog, tag browser
     ├── lock/         # PIN and biometric unlock sheets
     ├── notes/        # Notes list/gallery, batch selection, trash
     ├── theme/        # Theme colors, typography, vector icons
@@ -75,3 +80,10 @@ cd Notes
 On Windows, `build_debug.bat` and `build_release.bat` wrap the debug and release Gradle tasks. Release builds enable R8 code and resource shrinking with rules in `app/proguard-rules.pro`.
 
 Unit tests under `app/src/test/kotlin/com/notedpad/app/` cover the editor engine, repository persistence, note locking, smart-folder rules, and math and link helpers.
+
+## Credits
+
+- Created by [Achmadh7](https://github.com/Achmadh7/Notes).
+- Visual layout, block model, and interactions follow Apple Notes on iOS.
+- Liquid Glass backdrop blur and lens refraction use [AndroidLiquidGlass (`backdrop`)](https://github.com/Kyant0/AndroidLiquidGlass) by [Kyant0](https://github.com/Kyant0).
+- Built with [Kotlin](https://kotlinlang.org/), [Jetpack Compose](https://developer.android.com/compose), AndroidX (`core-ktx`, `activity-compose`, `lifecycle`, `navigation-compose`), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), and [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), and tested with [JUnit 4](https://junit.org/junit4/).

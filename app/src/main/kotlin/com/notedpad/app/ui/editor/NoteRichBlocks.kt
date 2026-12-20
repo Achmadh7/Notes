@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -98,6 +99,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.notedpad.app.ui.components.IosDialogContainer
 import com.notedpad.app.ui.components.IosPillButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -119,10 +121,13 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Copies user-picked gallery photos into private app storage (`filesDir/note_media/`)
- * with safe downsampling so images never expire across restarts or blow up heap memory.
- */
+enum class ScanEnhanceMode(val label: String) {
+    DOCUMENT("Document"),
+    HIGH_CONTRAST("B&W"),
+    ORIGINAL("Original"),
+}
+
+/** Copies picked photos into private app storage with downsampling to bound memory. */
 object NoteMediaStorage {
     private const val MEDIA_DIR = "note_media"
     private const val MAX_DIMENSION = 1440
@@ -131,31 +136,67 @@ object NoteMediaStorage {
         context: Context,
         uri: Uri,
         enhanceDocument: Boolean = false,
+        enhanceMode: ScanEnhanceMode = if (enhanceDocument) ScanEnhanceMode.DOCUMENT else ScanEnhanceMode.ORIGINAL,
+        rotationDeg: Int = 0,
     ): String? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val mediaDir = File(context.filesDir, MEDIA_DIR).apply { mkdirs() }
-                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    BitmapFactory.decodeStream(input, null, boundsOpts)
-                }
-                val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, MAX_DIMENSION)
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
-                    BitmapFactory.decodeStream(input, null, decodeOpts)
-                } ?: return@runCatching null
-
-                val bitmap = if (enhanceDocument) enhanceDocumentContrast(decoded) else decoded
-                if (bitmap !== decoded) decoded.recycle()
+                val decoded = loadPreviewBitmap(context, uri, MAX_DIMENSION) ?: return@runCatching null
+                val processed = transformScanBitmap(decoded, enhanceMode, rotationDeg)
+                if (processed !== decoded) decoded.recycle()
 
                 val destFile = File(mediaDir, "${UUID.randomUUID()}.jpg")
                 FileOutputStream(destFile).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    processed.compress(Bitmap.CompressFormat.JPEG, 88, out)
                 }
-                bitmap.recycle()
+                processed.recycle()
                 destFile.absolutePath
             }.getOrNull()
         }
+
+    suspend fun renderScanPreviewBitmap(
+        context: Context,
+        uri: Uri,
+        enhanceMode: ScanEnhanceMode,
+        rotationDeg: Int,
+    ): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val decoded = loadPreviewBitmap(context, uri, 960) ?: return@runCatching null
+            val processed = transformScanBitmap(decoded, enhanceMode, rotationDeg)
+            if (processed !== decoded) decoded.recycle()
+            processed.asImageBitmap()
+        }.getOrNull()
+    }
+
+    private fun loadPreviewBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap? {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, boundsOpts)
+        }
+        val sampleSize = computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, maxDim)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, decodeOpts)
+        }
+    }
+
+    private fun transformScanBitmap(src: Bitmap, mode: ScanEnhanceMode, rotationDeg: Int): Bitmap {
+        val rotNorm = ((rotationDeg % 360) + 360) % 360
+        val rotated = if (rotNorm != 0) {
+            val m = Matrix().apply { postRotate(rotNorm.toFloat()) }
+            Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+        } else {
+            src
+        }
+        val enhanced = when (mode) {
+            ScanEnhanceMode.ORIGINAL -> rotated
+            ScanEnhanceMode.DOCUMENT -> applyColorMatrix(rotated, contrast = 1.28f, saturation = 0.28f, brightness = 12f)
+            ScanEnhanceMode.HIGH_CONTRAST -> applyColorMatrix(rotated, contrast = 1.55f, saturation = 0f, brightness = 18f)
+        }
+        if (rotated !== src && enhanced !== rotated) rotated.recycle()
+        return enhanced
+    }
 
     fun createCameraScanUri(context: Context): Uri {
         val dir = File(context.cacheDir, "camera_scans").apply { mkdirs() }
@@ -163,13 +204,17 @@ object NoteMediaStorage {
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
-    private fun enhanceDocumentContrast(src: Bitmap): Bitmap {
+    private fun applyColorMatrix(
+        src: Bitmap,
+        contrast: Float,
+        saturation: Float,
+        brightness: Float,
+    ): Bitmap {
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         val canvas = AndroidCanvas(out)
-        val contrast = 1.28f
-        val offset = (-0.5f * contrast + 0.5f) * 255f + 12f
+        val offset = (-0.5f * contrast + 0.5f) * 255f + brightness
         val matrix = ColorMatrix().apply {
-            setSaturation(0.28f)
+            setSaturation(saturation)
             postConcat(
                 ColorMatrix(
                     floatArrayOf(
@@ -202,10 +247,6 @@ object NoteMediaStorage {
             }.getOrNull()
         }
 
-    fun deleteFileQuietly(filePath: String) {
-        runCatching { File(filePath).delete() }
-    }
-
     private fun computeSampleSize(width: Int, height: Int, maxDim: Int): Int {
         if (width <= 0 || height <= 0) return 1
         var sample = 1
@@ -217,9 +258,6 @@ object NoteMediaStorage {
     }
 }
 
-/**
- * Apple Notes–style inline editable table paired with a contextual [IosButtonGroup].
- */
 @Composable
 fun InlineTableBlockView(
     block: NoteBlock.TableBlock,
@@ -371,10 +409,6 @@ private fun TableGroupItem(
     }
 }
 
-/**
- * Inline gallery photo attachment with rounded corners, caption field, and a clear-glass
- * corner remove button that genuinely refracts the photo pixels behind it.
- */
 @Composable
 fun InlineImageBlockView(
     block: NoteBlock.ImageBlock,
@@ -468,10 +502,6 @@ fun InlineImageBlockView(
     }
 }
 
-/**
- * Inline vector sketch card rendered on a Compose Canvas; tapping opens full-screen editing.
- * Uses local backdrop refraction on the clear-glass corner pill and close button.
- */
 @Composable
 fun InlineSketchBlockView(
     block: NoteBlock.SketchBlock,
@@ -557,11 +587,6 @@ private enum class SketchTool(val label: String) {
     ERASER("Eraser"),
 }
 
-/**
- * Full-screen Apple Notes–style vector sketch overlay with Pen, Highlighter, Eraser,
- * [IosRangeSlider] stroke thickness control, [IosButtonGroup] Undo|Clear, 6 preset ink colors,
- * and a custom hue/shade picker behind the rainbow swatch.
- */
 @Composable
 fun NoteSketchOverlay(
     initialStrokes: List<SketchStroke>,
@@ -621,8 +646,7 @@ fun NoteSketchOverlay(
         drawContent()
     }
 
-    // No full-screen background here: the morphing canvas carries overlayBg. A background on this
-    // Box fades in over the editor and hides the canvas growing out of the pen button.
+    // No full-screen background here: the morphing canvas carries overlayBg so it does not cover the button morph.
     CompositionLocalProvider(LocalLiquidBackdrop provides sketchBackdrop) {
     Box(
         modifier = modifier.fillMaxSize(),
@@ -732,7 +756,6 @@ fun NoteSketchOverlay(
                 }
             }
 
-            // Top bar: standalone GlassButtons (Cancel | Undo Redo Clear | Done) matching Editor Top Bar.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1158,8 +1181,131 @@ object NoteAudioStorage {
 }
 
 @Composable
+fun ScanPreviewDialog(
+    context: Context,
+    scanUri: Uri,
+    onCancel: () -> Unit,
+    onSave: (mode: ScanEnhanceMode, rotationDeg: Int) -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    var mode by remember(scanUri) { mutableStateOf(ScanEnhanceMode.DOCUMENT) }
+    var rotationDeg by remember(scanUri) { mutableStateOf(0) }
+    val previewBitmap by produceState<ImageBitmap?>(initialValue = null, scanUri, mode, rotationDeg) {
+        value = NoteMediaStorage.renderScanPreviewBitmap(context, scanUri, mode, rotationDeg)
+    }
+
+    IosDialogContainer(
+        horizontalPadding = 16.dp,
+        scrimMaxAlpha = 0.60f,
+        onDismiss = onCancel,
+    ) { dismiss ->
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Scan Document",
+                    style = typography.title2.copy(
+                        color = colors.labelPrimary,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                IosPillButton(
+                    onClick = { rotationDeg = (rotationDeg + 90) % 360 },
+                    modifier = Modifier.height(IosRowHeights.Small),
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "Rotate 90°",
+                        style = typography.caption.copy(
+                            color = colors.accentGold,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.28f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = previewBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = "Scanned document preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    BasicText(
+                        text = "Processing scan…",
+                        style = typography.footnote.copy(color = colors.labelSecondary),
+                    )
+                }
+            }
+
+            IosSegmentedTabs(
+                items = ScanEnhanceMode.entries,
+                selectedIndex = ScanEnhanceMode.entries.indexOf(mode),
+                onSelect = { idx -> mode = ScanEnhanceMode.entries[idx] },
+                labelOf = { it.label },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                IosPillButton(
+                    onClick = dismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(IosRowHeights.Medium),
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "Retake / Discard",
+                        style = typography.callout.copy(color = colors.labelSecondary),
+                    )
+                }
+                IosPillButton(
+                    onClick = {
+                        onSave(mode, rotationDeg)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(IosRowHeights.Medium),
+                    shape = IosShapes.Pill,
+                    containerColor = colors.accentGold.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
+                ) {
+                    BasicText(
+                        text = "Insert Scan",
+                        style = typography.callout.copy(
+                            color = if (colors.isDark) Color.White else Color.Black,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun InlineAudioBlockView(
     block: NoteBlock.AudioBlock,
+    onUpdateTranscript: (String) -> Unit = {},
     onDelete: () -> Unit,
 ) {
     val colors = NotesTheme.colors
@@ -1168,6 +1314,7 @@ fun InlineAudioBlockView(
     var progress by remember(block.filePath) { mutableFloatStateOf(0f) }
     var positionMs by remember(block.filePath) { mutableLongStateOf(0L) }
     var player by remember(block.filePath) { mutableStateOf<MediaPlayer?>(null) }
+    var showTranscript by remember(block.id) { mutableStateOf(block.transcript.isNotBlank()) }
 
     DisposableEffect(block.filePath) {
         onDispose {
@@ -1196,6 +1343,7 @@ fun InlineAudioBlockView(
             .padding(vertical = 6.dp),
         shape = IosShapes.Card,
     ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1260,12 +1408,25 @@ fun InlineAudioBlockView(
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
-                    BasicText(
-                        text = NoteAudioStorage.formatDuration(
-                            if (isPlaying || positionMs > 0L) positionMs else block.durationMs,
-                        ),
-                        style = typography.caption.copy(color = colors.labelSecondary),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BasicText(
+                            text = if (showTranscript) "Hide text" else "Transcript",
+                            style = typography.caption.copy(
+                                color = colors.accentGold,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            modifier = Modifier.clickable { showTranscript = !showTranscript },
+                        )
+                        BasicText(
+                            text = NoteAudioStorage.formatDuration(
+                                if (isPlaying || positionMs > 0L) positionMs else block.durationMs,
+                            ),
+                            style = typography.caption.copy(color = colors.labelSecondary),
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -1305,12 +1466,46 @@ fun InlineAudioBlockView(
                 )
             }
         }
+        AnimatedVisibility(visible = showTranscript) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            ) {
+                BasicTextField(
+                    value = block.transcript,
+                    onValueChange = onUpdateTranscript,
+                    textStyle = typography.footnote.copy(color = colors.labelSecondary),
+                    cursorBrush = SolidColor(colors.accentGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (colors.isDark) Color.White.copy(alpha = 0.05f)
+                            else Color.Black.copy(alpha = 0.04f),
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    decorationBox = { inner ->
+                        if (block.transcript.isEmpty()) {
+                            BasicText(
+                                text = "Add transcript or voice note summary…",
+                                style = typography.footnote.copy(color = colors.labelTertiary),
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
+        }
+        }
     }
 }
 
 @Composable
 fun AudioRecordBar(
     elapsedMs: Long,
+    amplitudes: List<Float> = emptyList(),
+    liveTranscript: String = "",
     onCancel: () -> Unit,
     onStopAndSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1319,12 +1514,16 @@ fun AudioRecordBar(
     val typography = NotesTheme.typography
     IosPlainPanel(
         modifier = modifier.fillMaxWidth(),
-        shape = IosShapes.Pill,
+        shape = IosShapes.Card,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1334,17 +1533,42 @@ fun AudioRecordBar(
                     .clip(CircleShape)
                     .background(colors.destructiveRed),
             )
-            BasicText(
-                text = "Recording · ${NoteAudioStorage.formatDuration(elapsedMs)}",
-                style = typography.callout.copy(
-                    color = colors.labelPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = "Recording · ${NoteAudioStorage.formatDuration(elapsedMs)}",
+                    style = typography.callout.copy(
+                        color = colors.labelPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .height(16.dp),
+                ) {
+                    val bars = 24
+                    val step = size.width / bars
+                    val barW = (step * 0.55f).coerceAtLeast(2f)
+                    val recent = amplitudes.takeLast(bars)
+                    val startIdx = bars - recent.size
+                    for (i in 0 until bars) {
+                        val amp = if (i >= startIdx) recent[i - startIdx].coerceIn(0.12f, 1f) else 0.14f
+                        val h = size.height * amp
+                        val x = i * step + (step - barW) / 2f
+                        val y = (size.height - h) / 2f
+                        drawRoundRect(
+                            color = if (i >= startIdx) colors.destructiveRed else colors.labelTertiary.copy(alpha = 0.35f),
+                            topLeft = Offset(x, y),
+                            size = Size(barW, h),
+                            cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                        )
+                    }
+                }
+            }
             IosPillButton(
                 onClick = onCancel,
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.height(34.dp),
                 shape = IosShapes.Pill,
             ) {
                 BasicText(
@@ -1355,7 +1579,7 @@ fun AudioRecordBar(
             }
             IosPillButton(
                 onClick = onStopAndSave,
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.height(34.dp),
                 shape = IosShapes.Pill,
                 containerColor = colors.accentGold,
             ) {
@@ -1368,6 +1592,14 @@ fun AudioRecordBar(
                     modifier = Modifier.padding(horizontal = 14.dp),
                 )
             }
+        }
+        if (liveTranscript.isNotBlank()) {
+            BasicText(
+                text = liveTranscript,
+                style = typography.footnote.copy(color = colors.labelSecondary),
+                maxLines = 2,
+            )
+        }
         }
     }
 }

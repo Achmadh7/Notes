@@ -65,10 +65,7 @@ enum class LiquidSurfaceStyle { Clear, Tinted, Frosted }
 fun currentLiquidBackdrop(explicit: Backdrop? = null): Backdrop =
     explicit ?: LocalNestedLiquidBackdrop.current ?: LocalLiquidBackdrop.current ?: emptyBackdrop()
 
-/**
- * Feeds `HighlightStyle.Default(angle = ...)` from the device rotation vector sensor while active.
- * Pauses cleanly on ON_STOP or when reduced motion is enabled.
- */
+/** Feeds HighlightStyle.Default angle from the rotation vector sensor; pauses on ON_STOP or reduced motion. */
 @Composable
 fun ProvideLiquidLightAngle(
     reducedMotion: Boolean,
@@ -307,10 +304,7 @@ fun Modifier.liquidGlassSurface(
     )
 }
 
-/**
- * Shadowless, rimless edge blur fade built on `drawPlainBackdrop` + offscreen `DstIn` alpha mask.
- * Smoothly blurs and tints scrolling content behind top status bars or bottom floating sheets.
- */
+/** Shadowless edge blur fade using drawPlainBackdrop and a DstIn alpha mask. */
 @Composable
 fun Modifier.liquidEdgeFadeBackdrop(
     edgeColor: Color,

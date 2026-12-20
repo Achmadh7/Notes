@@ -55,7 +55,9 @@ enum class BlockStyle {
     BODY,
     MONOSPACED,
     BULLET,
+    DASHED,
     NUMBERED,
+    QUOTE,
 }
 
 @Serializable
@@ -112,6 +114,7 @@ sealed interface NoteBlock {
         override val text: String = "",
         val spans: List<InlineSpan> = emptyList(),
         val isCollapsed: Boolean = false,
+        val indentLevel: Int = 0,
     ) : NoteBlock
 
     @Serializable
@@ -120,6 +123,7 @@ sealed interface NoteBlock {
         override val id: String = UUID.randomUUID().toString(),
         override val text: String = "",
         val isChecked: Boolean = false,
+        val indentLevel: Int = 0,
     ) : NoteBlock
 
     @Serializable
@@ -159,8 +163,9 @@ sealed interface NoteBlock {
         val filePath: String,
         val durationMs: Long = 0L,
         val label: String = "Voice Memo",
+        val transcript: String = "",
     ) : NoteBlock {
-        override val text: String get() = label
+        override val text: String get() = if (transcript.isBlank()) label else "$label $transcript"
     }
 }
 
@@ -319,6 +324,8 @@ data class Note(
     /**
      * Groups contiguous checklist runs so unchecked items stay on top and checked items move below.
      */
+    fun hasCheckedItems(): Boolean = blocks.any { it is NoteBlock.ChecklistBlock && it.isChecked }
+
     fun withSortedChecklist(): Note {
         val result = mutableListOf<NoteBlock>()
         var i = 0
@@ -340,6 +347,21 @@ data class Note(
         return copy(blocks = result)
     }
 
+    fun withAllUnchecked(): Note = copy(
+        blocks = blocks.map { b ->
+            if (b is NoteBlock.ChecklistBlock && b.isChecked) b.copy(isChecked = false) else b
+        },
+    )
+
+    fun withoutCheckedItems(): Note {
+        val remaining = blocks.filterNot { it is NoteBlock.ChecklistBlock && it.isChecked }
+        return if (remaining.isEmpty()) {
+            copy(blocks = listOf(NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "")))
+        } else {
+            copy(blocks = remaining)
+        }
+    }
+
     fun toMarkdown(): String {
         val sb = StringBuilder()
         var numberIndex = 1
@@ -347,11 +369,13 @@ data class Note(
             when (block) {
                 is NoteBlock.ChecklistBlock -> {
                     numberIndex = 1
+                    val indent = "  ".repeat(block.indentLevel.coerceIn(0, MAX_INDENT))
                     val mark = if (block.isChecked) "x" else " "
-                    sb.appendLine("- [$mark] ${block.text}")
+                    sb.appendLine("$indent- [$mark] ${block.text}")
                 }
                 is NoteBlock.TextBlock -> {
                     val text = NoteLinkParser.displayText(block.text)
+                    val indent = "  ".repeat(block.indentLevel.coerceIn(0, MAX_INDENT))
                     when (block.style) {
                         BlockStyle.TITLE -> {
                             numberIndex = 1
@@ -367,7 +391,7 @@ data class Note(
                         }
                         BlockStyle.BODY -> {
                             numberIndex = 1
-                            sb.appendLine(text)
+                            sb.appendLine("$indent$text")
                         }
                         BlockStyle.MONOSPACED -> {
                             numberIndex = 1
@@ -375,10 +399,18 @@ data class Note(
                         }
                         BlockStyle.BULLET -> {
                             numberIndex = 1
-                            sb.appendLine("- $text")
+                            sb.appendLine("$indent- $text")
+                        }
+                        BlockStyle.DASHED -> {
+                            numberIndex = 1
+                            sb.appendLine("$indent- $text")
                         }
                         BlockStyle.NUMBERED -> {
-                            sb.appendLine("${numberIndex++}. $text")
+                            sb.appendLine("$indent${numberIndex++}. $text")
+                        }
+                        BlockStyle.QUOTE -> {
+                            numberIndex = 1
+                            sb.appendLine("$indent> $text")
                         }
                     }
                 }
@@ -413,6 +445,7 @@ data class Note(
     }
 
     companion object {
+        const val MAX_INDENT = 4
         val TAG_REGEX = Regex("""(?:^|\s)#([a-zA-Z0-9_\u00C0-\u024F]+)""")
         private val WHITESPACE_REGEX = Regex("""\s+""")
     }
@@ -424,6 +457,7 @@ enum class TimeBucket(val label: String) {
     PREVIOUS_7_DAYS("Previous 7 Days"),
     PREVIOUS_30_DAYS("Previous 30 Days"),
     EARLIER("Earlier"),
+    ALL("Notes"),
 }
 
 enum class NotesViewMode {
@@ -450,6 +484,7 @@ object NoteBucketer {
         nowMillis: Long,
         sortOrder: NoteSortOrder = NoteSortOrder.DATE_EDITED,
         groupPinnedSeparately: Boolean = true,
+        groupByDate: Boolean = true,
     ): List<NoteSection> {
         val sorted = when (sortOrder) {
             NoteSortOrder.DATE_EDITED -> notes.sortedByDescending { it.updatedAt }
@@ -473,6 +508,7 @@ object NoteBucketer {
         for (note in sorted) {
             val bucket = when {
                 groupPinnedSeparately && note.isPinned -> TimeBucket.PINNED
+                !groupByDate -> TimeBucket.ALL
                 note.updatedAt >= startOfToday -> TimeBucket.TODAY
                 note.updatedAt >= sevenDaysAgo -> TimeBucket.PREVIOUS_7_DAYS
                 note.updatedAt >= thirtyDaysAgo -> TimeBucket.PREVIOUS_30_DAYS

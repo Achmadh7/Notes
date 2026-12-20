@@ -88,7 +88,7 @@ import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.NoteSortOrder
 import com.notedpad.app.data.model.NotesViewMode
-import com.notedpad.app.data.repository.SearchFilter
+import com.notedpad.app.data.model.TimeBucket
 import com.notedpad.app.ui.components.DateFormatting
 import com.notedpad.app.ui.components.IosContextMenu
 import com.notedpad.app.ui.components.IosDropdownMode
@@ -99,8 +99,8 @@ import com.notedpad.app.ui.components.IosMotion
 import com.notedpad.app.ui.components.IosPillButton
 import com.notedpad.app.ui.components.IosRowHeights
 import com.notedpad.app.ui.components.IosSearchBottomBar
-import com.notedpad.app.ui.components.IosSearchLayerOption
 import com.notedpad.app.ui.components.IosSearchPillContent
+import com.notedpad.app.ui.components.buildSearchLayerOptions
 import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosShapes
 import com.notedpad.app.ui.components.IosSwipeConfirmBar
@@ -385,14 +385,16 @@ fun NotesListScreen(
                 }
             } else {
                 state.sections.forEach { section ->
-                    item(key = "header_${section.bucket.name}") {
-                        BasicText(
-                            text = section.bucket.label,
-                            style = typography.headline.copy(color = colors.labelPrimary),
-                            modifier = Modifier
-                                .animateItem()
-                                .padding(start = 4.dp, top = 10.dp, bottom = 8.dp),
-                        )
+                    if (section.bucket != TimeBucket.ALL) {
+                        item(key = "header_${section.bucket.name}") {
+                            BasicText(
+                                text = section.bucket.label,
+                                style = typography.headline.copy(color = colors.labelPrimary),
+                                modifier = Modifier
+                                    .animateItem()
+                                    .padding(start = 4.dp, top = 10.dp, bottom = 8.dp),
+                            )
+                        }
                     }
 
                     if (state.viewMode == NotesViewMode.LIST) {
@@ -716,14 +718,41 @@ fun NotesListScreen(
                                 )
                             }
                         }
+
+                        IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+
+                        IosMenuRow(
+                            staggerIndex = 4,
+                            onClick = {
+                                viewModel.toggleGroupByDate()
+                                showFolderOptionsMenu = false
+                            },
+                            trailing = {
+                                AnimatedVisibility(
+                                    visible = state.groupByDate,
+                                    enter = IosMotion.popEnter(topSwapReducedMotion),
+                                    exit = IosMotion.popExit(topSwapReducedMotion),
+                                ) {
+                                    Image(
+                                        imageVector = NotesIcons.Checkmark,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            },
+                        ) {
+                            BasicText(
+                                text = "Group by Date",
+                                style = typography.callout.copy(color = colors.labelPrimary),
+                            )
+                        }
                     }
                 }
             }
             }
         }
 
-        // Bottom Bar: Selection Batch Bar OR Slide-to-Empty-Trash OR Search Bottom Bar.
-        // Bars replace each other with the shared Liquid Glass bar swap instead of popping.
         val bottomBarMode = when {
             state.isSelecting -> BottomBarMode.Selecting
             state.isTrash && state.totalCount > 0 -> BottomBarMode.EmptyTrash
@@ -856,24 +885,11 @@ fun NotesListScreen(
             }
 
             BottomBarMode.Search -> {
-                val searchLayers = SearchFilter.entries.map { filter ->
-                    val icon = when (filter) {
-                        SearchFilter.ALL -> NotesIcons.ListView
-                        SearchFilter.PINNED -> NotesIcons.Pin
-                        SearchFilter.CHECKLISTS -> NotesIcons.Checklist
-                    }
-                    IosSearchLayerOption(
-                        key = filter.name,
-                        label = filter.label,
-                        icon = icon,
-                        selected = state.searchFilter == filter,
-                        onClick = { viewModel.setSearchFilter(filter) },
-                    )
+                val searchLayers = remember(state.searchFilter) {
+                    buildSearchLayerOptions(state.searchFilter, viewModel::setSearchFilter)
                 }
                 IosSearchBottomBar(
                     isSearchActive = state.isSearchActive,
-                    isCompact = isScrolled,
-                    queryIsEmpty = state.searchQuery.isEmpty(),
                     layers = searchLayers,
                     onActionClick = {
                         val created = viewModel.createNewNote()
@@ -890,9 +906,6 @@ fun NotesListScreen(
                             onActivate = { viewModel.setSearchActive(true) },
                             onCancel = dismissSearch,
                             placeholder = "Search",
-                            activeLayerLabel = state.searchFilter.takeIf { it != SearchFilter.ALL }?.label,
-                            onClearLayer = { viewModel.setSearchFilter(SearchFilter.ALL) },
-                            showCancelText = false,
                         )
                     },
                     actionIcon = {
@@ -910,7 +923,6 @@ fun NotesListScreen(
         }
     }
 
-    // Long-press / Trash Note Context Menu
     contextMenuNote?.let { target ->
         IosContextMenu(
             expanded = contextMenuOpen,
@@ -920,7 +932,6 @@ fun NotesListScreen(
             mode = if (noteBounds[target.id] != null) IosDropdownMode.Anchored else IosDropdownMode.Center,
             alignment = if (noteBounds[target.id] != null) Alignment.TopStart else Alignment.Center,
         ) {
-            // Hold a note -> Select: enter selection mode with this note already ticked.
             IosMenuRow(
                 onClick = {
                     contextMenuOpen = false

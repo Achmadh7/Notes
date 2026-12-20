@@ -89,12 +89,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.notedpad.app.data.local.AppSettings
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
+import com.notedpad.app.data.model.NoteSortOrder
+import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SmartFolderRule
 import com.notedpad.app.data.model.TagWithCount
-import com.notedpad.app.data.repository.SearchFilter
+import com.notedpad.app.data.repository.AttachmentEntry
+import com.notedpad.app.data.repository.AttachmentKind
 import com.notedpad.app.ui.components.DateFormatting
 import com.notedpad.app.ui.components.IosCheckbox
 import com.notedpad.app.ui.components.IosCheckboxShape
@@ -102,12 +106,13 @@ import com.notedpad.app.ui.components.IosCountBadge
 import com.notedpad.app.ui.components.IosDialogContainer
 import com.notedpad.app.ui.components.IosGroupedCard
 import com.notedpad.app.ui.components.IosHairlineDivider
+import com.notedpad.app.ui.components.IosLiquidToggle
 import com.notedpad.app.ui.components.IosMotion
 import com.notedpad.app.ui.components.IosPillButton
 import com.notedpad.app.ui.components.IosRowHeights
 import com.notedpad.app.ui.components.IosSearchBottomBar
-import com.notedpad.app.ui.components.IosSearchLayerOption
 import com.notedpad.app.ui.components.IosSearchPillContent
+import com.notedpad.app.ui.components.buildSearchLayerOptions
 import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosSelectDropdown
 import com.notedpad.app.ui.components.IosSelectOption
@@ -121,6 +126,7 @@ import com.notedpad.app.ui.components.TactileKey
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.components.liquidAmbientCanvas
 import com.notedpad.app.ui.components.liquidEdgeFadeBackdrop
+import com.notedpad.app.ui.editor.NoteAudioStorage
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
 
@@ -144,6 +150,8 @@ fun FoldersScreen(
     }
 
     var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var showAttachmentsDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var renamingFolder by remember { mutableStateOf<Folder?>(null) }
     // Hold a folder -> context menu next to it. Bounds in a plain map so scrolling doesn't recompose.
     var contextMenuFolder by remember { mutableStateOf<Folder?>(null) }
@@ -245,6 +253,63 @@ fun FoldersScreen(
                             )
                         }
 
+                        if (!state.isEditing && !state.isSelecting && state.recentNotes.isNotEmpty()) {
+                            item(key = "recent_notes_header") {
+                                BasicText(
+                                    text = "RECENT NOTES",
+                                    style = typography.caption.copy(
+                                        color = colors.labelSecondary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                                )
+                            }
+                            item(key = "recent_notes_card") {
+                                IosGroupedCard(
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .padding(bottom = 18.dp),
+                                ) {
+                                    state.recentNotes.forEachIndexed { idx, recent ->
+                                        val isUnlocked = !recent.isLocked || recent.id in state.unlockedNoteIds
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { onOpenNote(recent.id) }
+                                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            BasicText(
+                                                text = recent.displayTitle(),
+                                                style = typography.callout.copy(
+                                                    color = colors.labelPrimary,
+                                                    fontWeight = FontWeight.Medium,
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            BasicText(
+                                                text = if (!isUnlocked) "Locked" else DateFormatting.formatListTimestamp(recent.updatedAt),
+                                                style = typography.caption.copy(color = colors.labelSecondary),
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Image(
+                                                imageVector = NotesIcons.ChevronRight,
+                                                contentDescription = null,
+                                                colorFilter = ColorFilter.tint(colors.labelTertiary),
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                        if (idx < state.recentNotes.lastIndex) {
+                                            IosHairlineDivider(startInset = 16.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         item(key = "section_header_icloud") {
                             BasicText(
                                 text = "ON MY DEVICE",
@@ -290,9 +355,57 @@ fun FoldersScreen(
                                         },
                                         onBoundsChanged = { folderBounds[row.item.folder.id] = it },
                                         onDelete = { viewModel.deleteFolder(row.item.folder.id) },
+                                        onMoveUp = { viewModel.moveFolderOrder(row.item.folder.id, -1) },
+                                        onMoveDown = { viewModel.moveFolderOrder(row.item.folder.id, 1) },
                                     )
                                     if (index < rows.lastIndex) {
                                         IosHairlineDivider(startInset = (52 + row.depth * 20).dp)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (state.attachmentsCount > 0) {
+                            item(key = "attachments_spacer") {
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                            item(key = "attachments_card") {
+                                IosGroupedCard(modifier = Modifier.animateItem()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { showAttachmentsDialog = true }
+                                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Image(
+                                            imageVector = NotesIcons.Photo,
+                                            contentDescription = null,
+                                            colorFilter = ColorFilter.tint(colors.accentGold),
+                                            modifier = Modifier.size(21.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        BasicText(
+                                            text = "Attachments",
+                                            style = typography.body.copy(color = colors.labelPrimary),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        IosCountBadge(value = state.attachmentsCount) { count ->
+                                            BasicText(
+                                                text = count.toString(),
+                                                style = typography.subheadline.copy(
+                                                    color = colors.labelSecondary,
+                                                    fontWeight = FontWeight.Medium,
+                                                ),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Image(
+                                            imageVector = NotesIcons.ChevronRight,
+                                            contentDescription = null,
+                                            colorFilter = ColorFilter.tint(colors.labelTertiary),
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                 }
                             }
@@ -431,17 +544,34 @@ fun FoldersScreen(
                 enter = if (reducedMotion) fadeIn(navFade) else scaleIn(navSpring, initialScale = 0.88f) + fadeIn(navFade),
                 exit = if (reducedMotion) fadeOut(navFade) else scaleOut(navSpring, targetScale = 0.88f) + fadeOut(navFade),
             ) {
-                IosPillButton(
-                    onClick = { showCreateFolderDialog = true },
-                    modifier = Modifier.size(IosRowHeights.Medium),
-                    shape = CircleShape,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(
-                        imageVector = NotesIcons.FolderPlus,
-                        contentDescription = "New Folder",
-                        colorFilter = ColorFilter.tint(colors.accentGold),
-                        modifier = Modifier.size(20.dp),
-                    )
+                    IosPillButton(
+                        onClick = { showCreateFolderDialog = true },
+                        modifier = Modifier.size(IosRowHeights.Medium),
+                        shape = CircleShape,
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.FolderPlus,
+                            contentDescription = "New Folder",
+                            colorFilter = ColorFilter.tint(colors.accentGold),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IosPillButton(
+                        onClick = { showSettingsDialog = true },
+                        modifier = Modifier.size(IosRowHeights.Medium),
+                        shape = CircleShape,
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.Settings,
+                            contentDescription = "Settings",
+                            colorFilter = ColorFilter.tint(colors.accentGold),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
 
@@ -511,19 +641,8 @@ fun FoldersScreen(
             }
         }
 
-        val searchLayers = SearchFilter.entries.map { filter ->
-            val icon = when (filter) {
-                SearchFilter.ALL -> NotesIcons.ListView
-                SearchFilter.PINNED -> NotesIcons.Pin
-                SearchFilter.CHECKLISTS -> NotesIcons.Checklist
-            }
-            IosSearchLayerOption(
-                key = filter.name,
-                label = filter.label,
-                icon = icon,
-                selected = state.searchFilter == filter,
-                onClick = { viewModel.setSearchFilter(filter) },
-            )
+        val searchLayers = remember(state.searchFilter) {
+            buildSearchLayerOptions(state.searchFilter, viewModel::setSearchFilter)
         }
 
         val barReducedMotion = NotesTheme.reducedMotion
@@ -535,7 +654,6 @@ fun FoldersScreen(
             label = "FoldersBottomBar",
         ) { selecting ->
         if (selecting) {
-            // Selection bar replaces the search bar, same layout as the notes list.
             val count = state.selectedFolderIds.size
             Row(
                 modifier = Modifier
@@ -575,8 +693,6 @@ fun FoldersScreen(
         } else {
         IosSearchBottomBar(
             isSearchActive = state.isSearchActive,
-            isCompact = isScrolled,
-            queryIsEmpty = state.searchQuery.isEmpty(),
             layers = searchLayers,
             onActionClick = {
                 val created = viewModel.createQuickNote()
@@ -593,9 +709,6 @@ fun FoldersScreen(
                     onActivate = { viewModel.setSearchActive(true) },
                     onCancel = dismissSearch,
                     placeholder = "Search",
-                    activeLayerLabel = state.searchFilter.takeIf { it != SearchFilter.ALL }?.label,
-                    onClearLayer = { viewModel.setSearchFilter(SearchFilter.ALL) },
-                    showCancelText = false,
                 )
             },
                 actionIcon = {
@@ -611,7 +724,6 @@ fun FoldersScreen(
         }
     }
 
-    // Hold a folder -> menu placed next to that row.
     contextMenuFolder?.let { target ->
         val anchor = folderBounds[target.id]
         IosContextMenu(
@@ -729,7 +841,6 @@ fun FoldersScreen(
         CreateFolderOrSmartDialog(
             parentCandidates = state.parentCandidates,
             availableTags = state.tags,
-            topAnchorOffset = statusPadding + 104.dp,
             onDismiss = { showCreateFolderDialog = false },
             onCreateFolder = { name, parentId ->
                 viewModel.createFolder(name, parentId)
@@ -750,6 +861,34 @@ fun FoldersScreen(
             onConfirm = { name ->
                 viewModel.renameFolder(target.id, name)
             },
+        )
+    }
+
+    if (showAttachmentsDialog) {
+        val allAttachments = remember(state.attachmentsCount) { viewModel.collectAttachments() }
+        AttachmentsBrowserDialog(
+            items = allAttachments,
+            onDismiss = { showAttachmentsDialog = false },
+            onOpenNote = { noteId ->
+                showAttachmentsDialog = false
+                onOpenNote(noteId)
+            },
+        )
+    }
+
+    if (showSettingsDialog) {
+        NotesSettingsDialog(
+            settings = state.settings,
+            hasPasscode = state.hasPasscode,
+            onSelectSortOrder = viewModel::setDefaultSortOrder,
+            onSelectPaperStyle = viewModel::setDefaultPaperStyle,
+            onToggleAutoSortChecklist = viewModel::setAutoSortChecklist,
+            onToggleGroupByDate = viewModel::setGroupByDate,
+            onClearPasscode = {
+                viewModel.clearPasscode()
+                toastController.show(title = "Passcode cleared")
+            },
+            onDismiss = { showSettingsDialog = false },
         )
     }
     }
@@ -805,7 +944,6 @@ private fun TagBrowserChip(
 private fun CreateFolderOrSmartDialog(
     parentCandidates: List<Folder>,
     availableTags: List<TagWithCount>,
-    topAnchorOffset: Dp,
     onDismiss: () -> Unit,
     onCreateFolder: (name: String, parentId: String?) -> Unit,
     onCreateSmartFolder: (name: String, rule: SmartFolderRule) -> Unit,
@@ -840,7 +978,6 @@ private fun CreateFolderOrSmartDialog(
         cardTintAlpha = if (colors.isDark) 0.84f else 0.92f,
         cardBlurDp = 24.dp,
         cardShape = IosShapes.Menu,
-        anchorTopPadding = topAnchorOffset,
         backdropBrightness = if (colors.isDark) -0.06f else 0.04f,
         backdropContrast = 0.84f,
         backdropSaturation = 1.25f,
@@ -969,7 +1106,7 @@ private fun CreateFolderOrSmartDialog(
                         ),
                     )
                 }
-                // Primary action: gold glass. Stays tappable while incomplete so validation can explain why.
+                // Stays tappable while incomplete so validation can explain why.
                 IosPillButton(
                     onClick = {
                         when {
@@ -1021,7 +1158,6 @@ private fun SectionCaption(text: String) {
     )
 }
 
-/** Smart-folder rule as a large toggle tile: icon + label, gold with a tick when on. */
 @Composable
 private fun SmartRuleTile(
     label: String,
@@ -1151,6 +1287,8 @@ private fun FolderRow(
     onLongClick: (() -> Unit)? = null,
     onBoundsChanged: ((Rect) -> Unit)? = null,
     onDelete: () -> Unit,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
 ) {
     val colors = NotesTheme.colors
     val typography = NotesTheme.typography
@@ -1317,13 +1455,46 @@ private fun FolderRow(
                             )
                         }
                     }
-                    1 -> BasicText(
-                        text = "Rename",
-                        style = typography.footnote.copy(
-                            color = colors.accentGold,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
+                    1 -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onMoveUp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.ChevronUp,
+                                contentDescription = "Move Up",
+                                colorFilter = ColorFilter.tint(colors.labelSecondary),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onMoveDown),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.ChevronDown,
+                                contentDescription = "Move Down",
+                                colorFilter = ColorFilter.tint(colors.labelSecondary),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        BasicText(
+                            text = "Rename",
+                            style = typography.footnote.copy(
+                                color = colors.accentGold,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    }
                     else -> Spacer(modifier = Modifier.size(1.dp))
                 }
             }
@@ -1402,6 +1573,270 @@ private fun SearchResultRow(
                 text = folderName,
                 style = typography.caption.copy(color = colors.labelSecondary),
             )
+        }
+    }
+}
+
+@Composable
+private fun AttachmentsBrowserDialog(
+    items: List<AttachmentEntry>,
+    onDismiss: () -> Unit,
+    onOpenNote: (String) -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+    var filter by remember { mutableStateOf(AttachmentKind.ALL) }
+    val filtered = remember(items, filter) {
+        if (filter == AttachmentKind.ALL) items else items.filter { it.kind == filter }
+    }
+
+    IosDialogContainer(
+        horizontalPadding = 16.dp,
+        scrimMaxAlpha = 0.56f,
+        onDismiss = onDismiss,
+    ) { dismiss ->
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Attachments",
+                    style = typography.title2.copy(
+                        color = colors.labelPrimary,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                BasicText(
+                    text = "Done",
+                    style = typography.headline.copy(
+                        color = colors.accentGold,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier.clickable(onClick = dismiss),
+                )
+            }
+
+            IosSegmentedTabs(
+                items = AttachmentKind.entries,
+                selectedIndex = AttachmentKind.entries.indexOf(filter),
+                onSelect = { idx -> filter = AttachmentKind.entries[idx] },
+                labelOf = { it.label },
+            )
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "No matching attachments",
+                        style = typography.footnote.copy(color = colors.labelSecondary),
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(filtered.size, key = { idx -> filtered[idx].id }) { idx ->
+                        val item = filtered[idx]
+                        val icon = when (item.kind) {
+                            AttachmentKind.PHOTO -> NotesIcons.Photo
+                            AttachmentKind.SKETCH -> NotesIcons.SketchPen
+                            AttachmentKind.AUDIO -> NotesIcons.Mic
+                            AttachmentKind.ALL -> NotesIcons.Photo
+                        }
+                        val subtitle = when (item.kind) {
+                            AttachmentKind.AUDIO -> NoteAudioStorage.formatDuration(item.durationMs)
+                            AttachmentKind.SKETCH -> "Vector Sketch"
+                            AttachmentKind.PHOTO -> item.caption.ifBlank { "Photo" }
+                            AttachmentKind.ALL -> ""
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(IosShapes.Control)
+                                .background(
+                                    if (colors.isDark) Color.White.copy(alpha = 0.06f)
+                                    else Color.Black.copy(alpha = 0.04f),
+                                )
+                                .clickable { onOpenNote(item.noteId) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Image(
+                                imageVector = icon,
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(colors.accentGold),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                BasicText(
+                                    text = item.noteTitle,
+                                    style = typography.callout.copy(
+                                        color = colors.labelPrimary,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                BasicText(
+                                    text = "$subtitle · ${DateFormatting.formatListTimestamp(item.updatedAt)}",
+                                    style = typography.caption.copy(color = colors.labelSecondary),
+                                    maxLines = 1,
+                                )
+                            }
+                            Image(
+                                imageVector = NotesIcons.ChevronRight,
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(colors.labelTertiary),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesSettingsDialog(
+    settings: AppSettings,
+    hasPasscode: Boolean,
+    onSelectSortOrder: (NoteSortOrder) -> Unit,
+    onSelectPaperStyle: (PaperStyle) -> Unit,
+    onToggleAutoSortChecklist: (Boolean) -> Unit,
+    onToggleGroupByDate: (Boolean) -> Unit,
+    onClearPasscode: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = NotesTheme.colors
+    val typography = NotesTheme.typography
+
+    IosDialogContainer(
+        horizontalPadding = 16.dp,
+        scrimMaxAlpha = 0.56f,
+        onDismiss = onDismiss,
+    ) { dismiss ->
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Notes Settings",
+                    style = typography.title2.copy(
+                        color = colors.labelPrimary,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                BasicText(
+                    text = "Done",
+                    style = typography.headline.copy(
+                        color = colors.accentGold,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier.clickable(onClick = dismiss),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(
+                    text = "DEFAULT SORT ORDER",
+                    style = typography.caption.copy(
+                        color = colors.labelSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                IosSegmentedTabs(
+                    items = NoteSortOrder.entries,
+                    selectedIndex = NoteSortOrder.entries.indexOf(settings.defaultSortOrder),
+                    onSelect = { idx -> onSelectSortOrder(NoteSortOrder.entries[idx]) },
+                    labelOf = { it.label },
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(
+                    text = "DEFAULT PAPER STYLE",
+                    style = typography.caption.copy(
+                        color = colors.labelSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                IosSegmentedTabs(
+                    items = PaperStyle.entries,
+                    selectedIndex = PaperStyle.entries.indexOf(settings.defaultPaperStyle),
+                    onSelect = { idx -> onSelectPaperStyle(PaperStyle.entries[idx]) },
+                    labelOf = { it.label },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Auto-Sort Checked Items",
+                    style = typography.callout.copy(color = colors.labelPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                IosLiquidToggle(
+                    checked = settings.autoSortChecklist,
+                    onCheckedChange = onToggleAutoSortChecklist,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Group Notes by Date",
+                    style = typography.callout.copy(color = colors.labelPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                IosLiquidToggle(
+                    checked = settings.groupByDate,
+                    onCheckedChange = onToggleGroupByDate,
+                )
+            }
+
+            if (hasPasscode) {
+                IosPillButton(
+                    onClick = onClearPasscode,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IosRowHeights.Medium),
+                    shape = IosShapes.Pill,
+                    containerColor = colors.destructiveRed.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
+                ) {
+                    BasicText(
+                        text = "Clear Notes Passcode",
+                        style = typography.callout.copy(
+                            color = colors.destructiveRed,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
+            }
         }
     }
 }

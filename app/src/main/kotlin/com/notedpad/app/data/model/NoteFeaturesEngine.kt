@@ -10,11 +10,7 @@ data class MathSuggestion(
     val formattedResult: String,
 )
 
-/**
- * Pure recursive-descent arithmetic evaluator powering Math Notes Lite:
- * evaluates trailing `<expression>=` snippets (e.g. `45000 * 3 =`, `(12 + 8) / 4 =`)
- * safely without scripting engines or Android dependencies.
- */
+/** Recursive-descent arithmetic evaluator for trailing `<expression>=` snippets. */
 object MathNotesEvaluator {
     private val TRAILING_EXPR_REGEX = Regex("""([0-9(][0-9.,\s+\-*/^%()]*)=\s*$""")
     private val OPERATOR_REGEX = Regex("""[+\-*/^%]""")
@@ -209,5 +205,31 @@ object SmartFolderMatcher {
             if (!rule.tags.all { it.lowercase() in noteTags }) return false
         }
         return true
+    }
+}
+
+data class WebUrlRef(
+    val url: String,
+    val host: String,
+    val startIndex: Int,
+    val endIndex: Int,
+)
+
+object WebLinkParser {
+    private val URL_REGEX = Regex("""https?://[^\s\)\]\>\"']+""", RegexOption.IGNORE_CASE)
+
+    fun extractUrls(text: String): List<WebUrlRef> {
+        if (!text.contains("://")) return emptyList()
+        return URL_REGEX.findAll(text).mapNotNull { match ->
+            val cleaned = match.value.trimEnd('.', ',', ';', ':', '!', '?')
+            if (cleaned.length <= 8) return@mapNotNull null
+            val host = cleaned.substringAfter("://").substringBefore('/').substringBefore('?').ifBlank { cleaned }
+            WebUrlRef(
+                url = cleaned,
+                host = host,
+                startIndex = match.range.first,
+                endIndex = match.range.first + cleaned.length,
+            )
+        }.toList()
     }
 }

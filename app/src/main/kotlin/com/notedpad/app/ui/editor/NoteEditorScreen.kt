@@ -1,11 +1,18 @@
 package com.notedpad.app.ui.editor
 
 import android.Manifest
+import android.content.Intent
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import kotlinx.coroutines.delay
 import java.io.File
+import java.util.Locale
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -138,6 +145,7 @@ import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.NoteLinkParser
 import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SpanType
+import com.notedpad.app.data.model.WebLinkParser
 import com.notedpad.app.ui.components.DateFormatting
 import com.notedpad.app.ui.components.IosButtonGroup
 import com.notedpad.app.ui.components.IosButtonGroupItem
@@ -196,6 +204,7 @@ fun NoteEditorScreen(
     viewModel: NoteEditorViewModel,
     onBack: () -> Unit,
     onOpenNote: (noteId: String) -> Unit,
+    onShowInFolder: (folderId: String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val note = state.note
@@ -218,15 +227,28 @@ fun NoteEditorScreen(
     var pinDialogMode by remember { mutableStateOf<PinPromptMode?>(null) }
     var sketchSession by remember { mutableStateOf<SketchMorphSession?>(null) }
     var pendingScanUri by remember { mutableStateOf<Uri?>(null) }
+    var capturedScanUri by remember { mutableStateOf<Uri?>(null) }
     var isRecordingAudio by remember { mutableStateOf(false) }
     var activeRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
     var recordingStartMs by remember { mutableLongStateOf(0L) }
     var recordingElapsedMs by remember { mutableLongStateOf(0L) }
+    val recordingAmplitudes = remember { mutableStateListOf<Float>() }
+    var liveTranscript by remember { mutableStateOf("") }
+    var activeSpeechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     val biometricAvailable = remember(context) { BiometricUnlockHelper.isAvailable(context) }
+
+    fun stopSpeechQuietly() {
+        runCatching {
+            activeSpeechRecognizer?.stopListening()
+            activeSpeechRecognizer?.destroy()
+        }
+        activeSpeechRecognizer = null
+    }
 
     DisposableEffect(Unit) {
         onDispose {
+            stopSpeechQuietly()
             if (activeRecorder != null) {
                 NoteAudioStorage.stopQuietly(activeRecorder)
                 activeRecorder = null
@@ -239,7 +261,11 @@ fun NoteEditorScreen(
     LaunchedEffect(isRecordingAudio, recordingStartMs) {
         while (isRecordingAudio) {
             recordingElapsedMs = (System.currentTimeMillis() - recordingStartMs).coerceAtLeast(0L)
-            delay(200L)
+            val amp = runCatching { activeRecorder?.maxAmplitude ?: 0 }.getOrDefault(0)
+            val norm = (amp / 18_000f).coerceIn(0.12f, 1f)
+            recordingAmplitudes.add(norm)
+            if (recordingAmplitudes.size > 48) recordingAmplitudes.removeAt(0)
+            delay(140L)
         }
     }
 
@@ -251,7 +277,44 @@ fun NoteEditorScreen(
             recordingFile = file
             recordingStartMs = System.currentTimeMillis()
             recordingElapsedMs = 0L
+            recordingAmplitudes.clear()
+            liveTranscript = ""
             isRecordingAudio = true
+            if (runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)) {
+                runCatching {
+                    val sr = SpeechRecognizer.createSpeechRecognizer(context)
+                    sr.setRecognitionListener(
+                        object : RecognitionListener {
+                            override fun onReadyForSpeech(params: Bundle?) = Unit
+                            override fun onBeginningOfSpeech() = Unit
+                            override fun onRmsChanged(rmsdB: Float) = Unit
+                            override fun onBufferReceived(buffer: ByteArray?) = Unit
+                            override fun onEndOfSpeech() = Unit
+                            override fun onError(error: Int) = Unit
+                            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                            override fun onPartialResults(partialResults: Bundle?) {
+                                val text = partialResults
+                                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                    ?.firstOrNull()
+                                if (!text.isNullOrBlank()) liveTranscript = text
+                            }
+                            override fun onResults(results: Bundle?) {
+                                val text = results
+                                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                    ?.firstOrNull()
+                                if (!text.isNullOrBlank()) liveTranscript = text
+                            }
+                        },
+                    )
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                    }
+                    sr.startListening(intent)
+                    activeSpeechRecognizer = sr
+                }
+            }
         } else {
             file.delete()
             toastController.show(title = "Mic unavailable")
@@ -274,17 +337,7 @@ fun NoteEditorScreen(
         val uri = pendingScanUri
         pendingScanUri = null
         if (success && uri != null) {
-            scope.launch {
-                val savedPath = NoteMediaStorage.copyImageToInternalStorage(
-                    context = context,
-                    uri = uri,
-                    enhanceDocument = true,
-                )
-                if (savedPath != null) {
-                    viewModel.insertImage(savedPath)
-                    toastController.show(title = "Document scanned")
-                }
-            }
+            capturedScanUri = uri
         }
     }
 
@@ -343,7 +396,6 @@ fun NoteEditorScreen(
         onDispose { viewModel.flushSave() }
     }
 
-    // Move focus automatically when Enter creates a new block
     LaunchedEffect(state.focusedBlockId) {
         val targetId = state.focusedBlockId ?: return@LaunchedEffect
         focusRequesters[targetId]?.let { req ->
@@ -351,14 +403,12 @@ fun NoteEditorScreen(
         }
     }
 
-    // Focus Find bar input when opened
     LaunchedEffect(state.isFindActive) {
         if (state.isFindActive) {
             runCatching { findFocusRequester.requestFocus() }
         }
     }
 
-    // Auto-scroll to active Find match
     LaunchedEffect(state.activeFindMatch, note?.blocks) {
         val match = state.activeFindMatch ?: return@LaunchedEffect
         val currentNote = note ?: return@LaunchedEffect
@@ -443,9 +493,15 @@ fun NoteEditorScreen(
                 )
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
+        var showReplace by remember(state.isFindActive) { mutableStateOf(false) }
+        var replaceQuery by remember(state.isFindActive) { mutableStateOf("") }
         // Content slides down with the Find bar instead of jumping by its height.
         val findTopInset by animateDpAsState(
-            targetValue = if (state.isFindActive) 124.dp else 68.dp,
+            targetValue = when {
+                state.isFindActive && showReplace -> 178.dp
+                state.isFindActive -> 124.dp
+                else -> 68.dp
+            },
             animationSpec = IosMotion.standardSpring(NotesTheme.reducedMotion),
             label = "EditorFindInset",
         )
@@ -608,6 +664,12 @@ fun NoteEditorScreen(
                         onRemoveTableColumn = { viewModel.removeTableColumn(block.id) },
                         onConvertTableToText = { viewModel.convertTableToText(block.id) },
                         onImageCaptionChange = { caption -> viewModel.updateImageCaption(block.id, caption) },
+                        onAudioTranscriptChange = { tr -> viewModel.updateAudioTranscript(block.id, tr) },
+                        onOpenWebUrl = { url ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        },
                         sketchModifier = Modifier.iosSharedBounds(
                             key = "sketch_morph_${block.id}",
                             animatedVisibilityScope = sketchVisScope,
@@ -865,6 +927,50 @@ fun NoteEditorScreen(
                                     )
                                 }
                                 IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                if (note.hasCheckedItems()) {
+                                    IosMenuRow(
+                                        staggerIndex = 2,
+                                        onClick = {
+                                            viewModel.uncheckAllChecklists()
+                                            showMoreMenu = false
+                                        },
+                                        trailing = {
+                                            Image(
+                                                imageVector = NotesIcons.Checklist,
+                                                contentDescription = null,
+                                                colorFilter = ColorFilter.tint(colors.labelSecondary),
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        },
+                                    ) {
+                                        BasicText(
+                                            text = "Uncheck All",
+                                            style = typography.callout.copy(color = colors.labelPrimary),
+                                        )
+                                    }
+                                    IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                    IosMenuRow(
+                                        staggerIndex = 2,
+                                        onClick = {
+                                            viewModel.deleteCheckedItems()
+                                            showMoreMenu = false
+                                        },
+                                        trailing = {
+                                            Image(
+                                                imageVector = NotesIcons.Trash,
+                                                contentDescription = null,
+                                                colorFilter = ColorFilter.tint(colors.destructiveRed),
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        },
+                                    ) {
+                                        BasicText(
+                                            text = "Delete Checked",
+                                            style = typography.callout.copy(color = colors.destructiveRed),
+                                        )
+                                    }
+                                    IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                }
                             }
                             IosMenuRow(
                                 staggerIndex = 2,
@@ -971,6 +1077,30 @@ fun NoteEditorScreen(
                                 staggerIndex = 4,
                                 onClick = {
                                     showMoreMenu = false
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    viewModel.flushSave()
+                                    onShowInFolder(note.folderId)
+                                },
+                                trailing = {
+                                    Image(
+                                        imageVector = NotesIcons.ChevronRight,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                            ) {
+                                BasicText(
+                                    text = "Show in Folder (${state.folderName})",
+                                    style = typography.callout.copy(color = colors.labelPrimary),
+                                )
+                            }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            IosMenuRow(
+                                staggerIndex = 4,
+                                onClick = {
+                                    showMoreMenu = false
                                     showMoveDialog = true
                                 },
                                 trailing = {
@@ -1027,6 +1157,52 @@ fun NoteEditorScreen(
                             ) {
                                 BasicText(
                                     text = "Share Markdown",
+                                    style = typography.callout.copy(color = colors.labelPrimary),
+                                )
+                            }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            IosMenuRow(
+                                staggerIndex = 6,
+                                onClick = {
+                                    showMoreMenu = false
+                                    if (!NoteExporter.sharePdf(context, note)) {
+                                        toastController.show(title = "PDF export failed")
+                                    }
+                                },
+                                trailing = {
+                                    Image(
+                                        imageVector = NotesIcons.Share,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            ) {
+                                BasicText(
+                                    text = "Export PDF",
+                                    style = typography.callout.copy(color = colors.labelPrimary),
+                                )
+                            }
+                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            IosMenuRow(
+                                staggerIndex = 6,
+                                onClick = {
+                                    showMoreMenu = false
+                                    if (!NoteExporter.printNote(context, note)) {
+                                        toastController.show(title = "Print unavailable")
+                                    }
+                                },
+                                trailing = {
+                                    Image(
+                                        imageVector = NotesIcons.ListView,
+                                        contentDescription = null,
+                                        colorFilter = ColorFilter.tint(colors.labelSecondary),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            ) {
+                                BasicText(
+                                    text = "Print",
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
@@ -1135,6 +1311,10 @@ fun NoteEditorScreen(
                 .fillMaxWidth()
                 .padding(top = statusPadding + 60.dp, start = 16.dp, end = 16.dp),
         ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1207,6 +1387,22 @@ fun NoteEditorScreen(
                 }
 
                 IosPillButton(
+                    onClick = { showReplace = !showReplace },
+                    modifier = Modifier.height(IosRowHeights.Medium),
+                    shape = IosShapes.Pill,
+                    containerColor = if (showReplace) colors.accentGold.copy(alpha = 0.24f) else null,
+                ) {
+                    BasicText(
+                        text = "Ab",
+                        style = typography.caption.copy(
+                            color = if (showReplace) colors.accentGold else colors.labelSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                }
+
+                IosPillButton(
                     onClick = { viewModel.setFindActive(false) },
                     modifier = Modifier.height(IosRowHeights.Medium),
                     shape = IosShapes.Pill,
@@ -1220,6 +1416,58 @@ fun NoteEditorScreen(
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
+            }
+
+            AnimatedVisibility(visible = showReplace) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IosTextInput(
+                        value = replaceQuery,
+                        onValueChange = { replaceQuery = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = "Replace with…",
+                        accentColor = colors.accentGold,
+                    )
+                    IosPillButton(
+                        onClick = { viewModel.replaceActiveMatch(replaceQuery) },
+                        enabled = state.findMatches.isNotEmpty(),
+                        modifier = Modifier.height(IosRowHeights.Medium),
+                        shape = IosShapes.Pill,
+                    ) {
+                        BasicText(
+                            text = "Replace",
+                            style = typography.caption.copy(
+                                color = if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                    }
+                    IosPillButton(
+                        onClick = {
+                            val count = viewModel.replaceAllMatches(replaceQuery)
+                            if (count > 0) {
+                                toastController.show(title = "Replaced $count")
+                            }
+                        },
+                        enabled = state.findMatches.isNotEmpty(),
+                        modifier = Modifier.height(IosRowHeights.Medium),
+                        shape = IosShapes.Pill,
+                    ) {
+                        BasicText(
+                            text = "All",
+                            style = typography.caption.copy(
+                                color = if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                    }
+                }
+            }
             }
         }
 
@@ -1254,8 +1502,6 @@ fun NoteEditorScreen(
             }
         }
 
-        // Bottom Floating Toaster + Link Picker + Formatting Sheet + ButtonGroup Toolbar.
-        // Rises in when a locked note is unlocked, sinks away when it is locked again.
         AnimatedVisibility(
             visible = state.isUnlocked,
             enter = IosMotion.barSwap(NotesTheme.reducedMotion).targetContentEnter,
@@ -1293,7 +1539,10 @@ fun NoteEditorScreen(
                 ) {
                     AudioRecordBar(
                         elapsedMs = recordingElapsedMs,
+                        amplitudes = recordingAmplitudes.toList(),
+                        liveTranscript = liveTranscript,
                         onCancel = {
+                            stopSpeechQuietly()
                             NoteAudioStorage.stopQuietly(activeRecorder)
                             activeRecorder = null
                             recordingFile?.delete()
@@ -1303,12 +1552,18 @@ fun NoteEditorScreen(
                         onStopAndSave = {
                             val file = recordingFile
                             val dur = recordingElapsedMs.coerceAtLeast(1_000L)
+                            val savedTranscript = liveTranscript.trim()
+                            stopSpeechQuietly()
                             NoteAudioStorage.stopQuietly(activeRecorder)
                             activeRecorder = null
                             recordingFile = null
                             isRecordingAudio = false
                             if (file != null && file.exists()) {
-                                viewModel.insertAudio(file.absolutePath, dur)
+                                viewModel.insertAudio(
+                                    filePath = file.absolutePath,
+                                    durationMs = dur,
+                                    transcript = savedTranscript,
+                                )
                                 toastController.show(title = "Voice memo saved")
                             }
                         },
@@ -1388,11 +1643,10 @@ fun NoteEditorScreen(
                         onSelectStyle = { style -> viewModel.setCurrentBlockStyle(style) },
                         onToggleSpan = { span, hlColor -> viewModel.toggleCurrentInlineSpan(span, hlColor) },
                         onToggleChecklist = { viewModel.toggleCurrentBlockChecklist() },
+                        onIndent = { delta -> viewModel.indentCurrentBlock(delta) },
                     )
                 }
 
-                // Insert tools share one Button Group; Hide Keyboard stands apart as its own body.
-                // Glyphs are white; gold marks only the active item (Aa while the sheet is open).
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1406,7 +1660,6 @@ fun NoteEditorScreen(
                     contentDescription = "Editor Tools",
                 ) {
                     val toolbarReducedMotion = NotesTheme.reducedMotion
-                    // GlassButtonGroup rule: items carry no inner box background; the shared body answers presses.
                     IosButtonGroupItem(
                         onClick = { showFormatSheet = !showFormatSheet },
                         modifier = Modifier.height(36.dp),
@@ -1454,7 +1707,6 @@ fun NoteEditorScreen(
 
                     IosButtonGroupSeparator(height = 20.dp)
 
-                    // Checklist and Table are insert actions here, not states: they never light up.
                     IosButtonGroupItem(
                         onClick = { viewModel.toggleCurrentBlockChecklist() },
                         modifier = Modifier.size(width = 40.dp, height = 36.dp),
@@ -1521,7 +1773,6 @@ fun NoteEditorScreen(
                     }
                 }
 
-                // A group with a single item is a button standing apart.
                 IosPillButton(
                     onClick = {
                         showFormatSheet = false
@@ -1599,6 +1850,30 @@ fun NoteEditorScreen(
             onDismiss = { pinDialogMode = null },
         )
     }
+
+    val scanPreviewUri = capturedScanUri
+    if (scanPreviewUri != null) {
+        ScanPreviewDialog(
+            context = context,
+            scanUri = scanPreviewUri,
+            onCancel = { capturedScanUri = null },
+            onSave = { mode, rotDeg ->
+                capturedScanUri = null
+                scope.launch {
+                    val savedPath = NoteMediaStorage.copyImageToInternalStorage(
+                        context = context,
+                        uri = scanPreviewUri,
+                        enhanceMode = mode,
+                        rotationDeg = rotDeg,
+                    )
+                    if (savedPath != null) {
+                        viewModel.insertImage(savedPath)
+                        toastController.show(title = "Document scanned")
+                    }
+                }
+            },
+        )
+    }
     }
 }
 
@@ -1627,6 +1902,8 @@ private fun EditorBlockRow(
     onRemoveTableColumn: () -> Unit,
     onConvertTableToText: () -> Unit,
     onImageCaptionChange: (String) -> Unit,
+    onAudioTranscriptChange: (String) -> Unit,
+    onOpenWebUrl: (String) -> Unit,
     sketchModifier: Modifier = Modifier,
     onEditSketch: (NoteBlock.SketchBlock) -> Unit,
     onDeleteBlock: () -> Unit,
@@ -1671,6 +1948,7 @@ private fun EditorBlockRow(
         is NoteBlock.AudioBlock -> {
             InlineAudioBlockView(
                 block = block,
+                onUpdateTranscript = onAudioTranscriptChange,
                 onDelete = onDeleteBlock,
             )
         }
@@ -1681,7 +1959,12 @@ private fun EditorBlockRow(
                 animationSpec = IosMotion.fastColorFade(NotesTheme.reducedMotion),
                 label = "ChecklistTextColor",
             )
-            Column(modifier = Modifier.fillMaxWidth()) {
+            val indentDp = (block.indentLevel.coerceIn(0, Note.MAX_INDENT) * 20).dp
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = indentDp),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1719,6 +2002,7 @@ private fun EditorBlockRow(
                     isFocused = isFocused,
                     onAcceptMath = onAcceptMath,
                     onOpenLinkedNote = onOpenLinkedNote,
+                    onOpenWebUrl = onOpenWebUrl,
                 )
             }
         }
@@ -1729,36 +2013,56 @@ private fun EditorBlockRow(
                 BlockStyle.HEADING -> typography.title2.copy(color = colors.labelPrimary)
                 BlockStyle.SUBHEADING -> typography.headline.copy(color = colors.labelPrimary)
                 BlockStyle.MONOSPACED -> typography.monospaced.copy(color = colors.labelPrimary)
-                BlockStyle.BODY, BlockStyle.BULLET, BlockStyle.NUMBERED -> typography.body.copy(color = colors.labelPrimary)
+                BlockStyle.QUOTE -> typography.body.copy(
+                    color = colors.labelSecondary,
+                    fontStyle = FontStyle.Italic,
+                )
+                BlockStyle.BODY, BlockStyle.BULLET, BlockStyle.DASHED, BlockStyle.NUMBERED ->
+                    typography.body.copy(color = colors.labelPrimary)
             }
             val topPad = when (block.style) {
                 BlockStyle.TITLE -> 2.dp
                 BlockStyle.HEADING -> 12.dp
                 BlockStyle.SUBHEADING -> 8.dp
+                BlockStyle.QUOTE -> 6.dp
                 else -> 3.dp
             }
             val bottomPad = when (block.style) {
                 BlockStyle.TITLE -> 8.dp
+                BlockStyle.QUOTE -> 6.dp
                 else -> 3.dp
             }
             val isCollapsibleHeading = block.style == BlockStyle.HEADING || block.style == BlockStyle.SUBHEADING
+            val indentDp = (block.indentLevel.coerceIn(0, Note.MAX_INDENT) * 20).dp
 
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = indentDp),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = topPad, bottom = bottomPad)
                         .then(
-                            if (block.style == BlockStyle.MONOSPACED) {
-                                Modifier
+                            when (block.style) {
+                                BlockStyle.MONOSPACED -> Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         if (colors.isDark) Color.White.copy(alpha = 0.06f)
                                         else Color.Black.copy(alpha = 0.04f),
                                     )
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
-                            } else {
-                                Modifier
+                                BlockStyle.QUOTE -> Modifier
+                                    .drawBehind {
+                                        drawRect(
+                                            color = colors.accentGold.copy(alpha = 0.72f),
+                                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                                            size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 4.dp.toPx()),
+                                        )
+                                    }
+                                    .padding(start = 14.dp, end = 6.dp)
+                                else -> Modifier
                             },
                         ),
                     verticalAlignment = Alignment.Top,
@@ -1789,6 +2093,15 @@ private fun EditorBlockRow(
                     } else if (block.style == BlockStyle.BULLET) {
                         BasicText(
                             text = "•",
+                            style = typography.body.copy(
+                                color = colors.accentGold,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            modifier = Modifier.padding(start = 4.dp, end = 10.dp),
+                        )
+                    } else if (block.style == BlockStyle.DASHED) {
+                        BasicText(
+                            text = "–",
                             style = typography.body.copy(
                                 color = colors.accentGold,
                                 fontWeight = FontWeight.Bold,
@@ -1849,6 +2162,7 @@ private fun EditorBlockRow(
                     isFocused = isFocused,
                     onAcceptMath = onAcceptMath,
                     onOpenLinkedNote = onOpenLinkedNote,
+                    onOpenWebUrl = onOpenWebUrl,
                 )
             }
         }
@@ -1862,6 +2176,7 @@ private fun BlockSmartAttachments(
     isFocused: Boolean,
     onAcceptMath: (String) -> Unit,
     onOpenLinkedNote: (String) -> Unit,
+    onOpenWebUrl: (String) -> Unit,
 ) {
     val colors = NotesTheme.colors
     val typography = NotesTheme.typography
@@ -1901,8 +2216,9 @@ private fun BlockSmartAttachments(
     }
 
     val links = remember(text) { NoteLinkParser.extractLinks(text) }
+    val webUrls = remember(text) { WebLinkParser.extractUrls(text) }
     androidx.compose.animation.AnimatedVisibility(
-        visible = links.isNotEmpty(),
+        visible = links.isNotEmpty() || webUrls.isNotEmpty(),
         enter = IosMotion.revealEnter(reducedMotion),
         exit = IosMotion.revealExit(reducedMotion),
     ) {
@@ -1938,6 +2254,35 @@ private fun BlockSmartAttachments(
                                 color = colors.accentGold,
                                 fontWeight = FontWeight.SemiBold,
                             ),
+                        )
+                    }
+                }
+            }
+            webUrls.forEach { urlRef ->
+                IosPillButton(
+                    onClick = { onOpenWebUrl(urlRef.url) },
+                    modifier = Modifier.height(IosRowHeights.Small),
+                    shape = IosShapes.Pill,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.Link,
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(colors.labelSecondary),
+                            modifier = Modifier.size(13.dp),
+                        )
+                        BasicText(
+                            text = urlRef.host,
+                            style = typography.footnote.copy(
+                                color = colors.labelPrimary,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -2066,6 +2411,21 @@ private class InlineSpanTransformation(
                 }
             }
 
+            WebLinkParser.extractUrls(raw).forEach { urlRef ->
+                val start = urlRef.startIndex.coerceIn(0, raw.length)
+                val end = urlRef.endIndex.coerceIn(0, raw.length)
+                if (end > start) {
+                    addStyle(
+                        SpanStyle(
+                            color = colors.accentGold,
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                        start,
+                        end,
+                    )
+                }
+            }
+
             findMatches.forEach { m ->
                 val start = m.start.coerceIn(0, raw.length)
                 val end = m.end.coerceIn(0, raw.length)
@@ -2087,17 +2447,14 @@ private class InlineSpanTransformation(
     }
 }
 
-/**
- * Aa format sheet: floating clear-glass bodies (no panel), after Liquid Glass Button Group.
- * Related actions share one body; items inside have no glass of their own.
- * Bodies rise out of the toolbar one row at a time (nearest first, 30 ms apart) and leave together.
- */
+/** Floating clear-glass formatting rows that rise staggered from the toolbar. */
 @Composable
 private fun AnimatedVisibilityScope.FormatAaSheet(
     focusedBlock: NoteBlock?,
     onSelectStyle: (BlockStyle) -> Unit,
     onToggleSpan: (SpanType, HighlightColor) -> Unit,
     onToggleChecklist: () -> Unit,
+    onIndent: (Int) -> Unit,
 ) {
     val colors = NotesTheme.colors
     val reducedMotion = NotesTheme.reducedMotion
@@ -2180,7 +2537,7 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
             }
 
             IosButtonGroup(
-                modifier = Modifier.weight(3f),
+                modifier = Modifier.weight(4.6f),
                 height = IosRowHeights.Medium,
                 horizontalPadding = 4.dp,
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
@@ -2215,6 +2572,59 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                }
+                IosButtonGroupSeparator()
+                val dashedActive = activeStyle == BlockStyle.DASHED
+                IosButtonGroupItem(
+                    onClick = { onSelectStyle(BlockStyle.DASHED) },
+                    selected = dashedActive,
+                    selectedTint = selectedTint,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .semantics { contentDescription = "Dashed List" },
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "–",
+                        style = NotesTheme.typography.headline.copy(
+                            color = if (dashedActive) colors.accentGold else colors.labelPrimary,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+                IosButtonGroupSeparator()
+                IosButtonGroupItem(
+                    onClick = { onIndent(-1) },
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(32.dp)
+                        .semantics { contentDescription = "Decrease Indent" },
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "⇤",
+                        style = NotesTheme.typography.callout.copy(
+                            color = colors.labelPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
+                IosButtonGroupItem(
+                    onClick = { onIndent(1) },
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(32.dp)
+                        .semantics { contentDescription = "Increase Indent" },
+                    shape = IosShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "⇥",
+                        style = NotesTheme.typography.callout.copy(
+                            color = colors.labelPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
                 }
             }
         }
@@ -2303,10 +2713,7 @@ private fun AnimatedVisibilityScope.formatSheetRiseModifier(order: Int, reducedM
     )
 }
 
-/**
- * Paragraph styles in one body. Each label previews its own typography; a single gold capsule
- * slides to the active style instead of each item lighting up on its own.
- */
+/** Paragraph style selector with a sliding active capsule. */
 @Composable
 private fun ParagraphStyleTrack(
     activeStyle: BlockStyle?,
@@ -2323,6 +2730,7 @@ private fun ParagraphStyleTrack(
         BlockStyle.HEADING to "Heading",
         BlockStyle.SUBHEADING to "Sub",
         BlockStyle.BODY to "Body",
+        BlockStyle.QUOTE to "Quote",
         BlockStyle.MONOSPACED to "Mono",
     )
     // x and width of each item, in px relative to this track.
@@ -2381,6 +2789,7 @@ private fun ParagraphStyleTrack(
                     BlockStyle.HEADING -> typography.subheadline.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     BlockStyle.SUBHEADING -> typography.footnote.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     BlockStyle.MONOSPACED -> typography.monospaced.copy(fontSize = 13.sp)
+                    BlockStyle.QUOTE -> typography.subheadline.copy(fontSize = 13.sp, fontStyle = FontStyle.Italic)
                     else -> typography.subheadline.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal)
                 }
                 val restColor = if (style == BlockStyle.SUBHEADING) colors.labelSecondary else colors.labelPrimary
