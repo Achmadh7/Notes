@@ -13,7 +13,7 @@ flowchart TD
     VMs --> Lock["NoteLockManager"]
     Repo --> Storage["NoteStorage (SqliteNotesStorage / InMemoryNoteStorage)"]
     Storage --> DB["SQLite: notedpad_notes.db (v4)"]
-    Screens --> Glass["kyant0:backdrop + GlassSpecular AGSL"]
+    Screens --> Primitives["LiquidGlassSurface + IosPrimitives + IosComponents"]
     Screens --> Media["filesDir/note_media + FileProvider"]
 ```
 
@@ -29,7 +29,7 @@ All application code lives under `app/src/main/kotlin/com/notedpad/app/`.
 | `data/repository` | `NotesRepository`, exposing `StateFlow` streams for folders and notes and coordinating all writes against `NoteStorage`. |
 | `data/security` | `NoteLockManager` and `SharedPreferencesPasscodeStore` for passcode verification, biometric preference, and in-memory unlocked session tracking. |
 | `ui/NotedpadApp.kt` | Root `SharedTransitionLayout`, `NavHost`, global overlay host, toast host, tilt-light provider, and `AppLaunchAction` routing. |
-| `ui/components` | Glass surfaces and primitives (`IosPrimitives.kt`), scroll edge blur (`IosComponents.kt`), AGSL rim shader and tilt sensor (`GlassSpecular.kt`), and launch animation (`IosLaunchTransition.kt`). |
+| `ui/components` | `LiquidGlassSurface.kt` (`drawBackdrop` + rotation-vector `HighlightStyle.Default` tilt light), glass primitives (`IosPrimitives.kt`), and dialog/divider components (`IosComponents.kt`). |
 | `ui/folders` | Folder tree, smart-folder creation rules, and tag browser. |
 | `ui/notes` | List and gallery views, sorting, search with filter droplets, multi-select actions, and Recently Deleted. |
 | `ui/editor` | `NoteEditorScreen`, `NoteEditorEngine` (pure block-editing state and undo/redo history), `NoteEditorViewModel`, and rich block views (`NoteRichBlocks.kt`). |
@@ -74,16 +74,9 @@ List-to-list pushes use horizontal slide transitions with parallax and dim. Edit
 
 `NotedpadWidgetProvider` reads `SqliteNotesStorage` directly when updated and broadcasts refreshes when `MainActivity.onStop()` runs.
 
-## Glass rendering pipeline
+## UI surface rendering
 
-`kyantGlassSurface` wraps `io.github.kyant0:backdrop:2.0.2` and selects behavior by Android API level and system accessibility settings:
-
-- API 31+: backdrop color controls, blur, and SDF edge refraction.
-- API 33+: adds `AMBIENT_SPECULAR_AGSL` along the `0.65.dp` outline stroke. `ProvideGlassTiltLight` listens to the rotation vector sensor (`SENSOR_DELAY_UI`) while the app is started and updates `LocalGlassLightAngle` with smoothing and quantization.
-- API 26 to 30: skips backdrop blur and raises surface opacity with a static gradient rim.
-- Reduced motion: disables the tilt sensor listener, shared-bounds morphs, and elastic press springs.
-
-Dropdown menus (`IosContextMenu`) render in a root overlay host with a connecting neck shape drawn with the same blur and tint constants as the menu surface.
+`LiquidGlassSurface.kt` wraps [`io.github.kyant0:backdrop:2.0.2`](https://github.com/Kyant0/AndroidLiquidGlass) (`drawBackdrop`, `drawPlainBackdrop`, `vibrancy`, `colorControls`, `blur`, `lens`, native `HighlightStyle.Default(angle)` / `HighlightStyle.Ambient`, `Shadow`, `InnerShadow`, `exportedBackdrop`, `rememberLayerBackdrop`, and `rememberCombinedBackdrop`). `NotedpadApp` drives a rotation-vector light angle via `ProvideLiquidLightAngle`, while screens export `screenBackdrop` / `rootBackdrop` / `sketchBackdrop` through `LocalLiquidBackdrop` (cleared inside `.layerBackdrop(...)` source containers to avoid recursive capture), falling back to solid tinted surfaces below Android 12 (API 31). Interactive pills support rubber-band pull (`pull`) and touch-tracking radial glow (`onDrawSurface`); `IosButtonGroup` glides a nested lens droplet across active/pressed items; `IosContextMenu` and `IosSelectDropdown` render translucent `Clear` glass (`4.5.dp` blur) with staggered `IosMenuRow` reveal; `IosToastHost` stacks up to three queued toasts; and `IosSwipeConfirmBar` plus `IosLiquidToggle` animate between frosted pills and magnifying clear droplets.
 
 ## Security and locking
 

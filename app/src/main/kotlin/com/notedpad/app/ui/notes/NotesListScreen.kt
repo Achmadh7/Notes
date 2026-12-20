@@ -105,21 +105,20 @@ import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosShapes
 import com.notedpad.app.ui.components.IosSwipeConfirmBar
 import com.notedpad.app.ui.components.IosToastKind
-import com.notedpad.app.ui.components.LocalAppBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.LocalAppToastController
+import com.notedpad.app.ui.components.LocalLiquidBackdrop
 import com.notedpad.app.ui.components.MoveFolderDialog
-import com.notedpad.app.ui.components.ScrollEdgeFadeMask
-import com.notedpad.app.ui.components.ambientGlassCanvas
 import com.notedpad.app.ui.components.iosSharedBounds
+import com.notedpad.app.ui.components.liquidAmbientCanvas
+import com.notedpad.app.ui.components.liquidEdgeFadeBackdrop
 import com.notedpad.app.ui.components.rememberIosToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
 import com.notedpad.app.ui.lock.PinDialog
 import com.notedpad.app.ui.lock.PinPromptMode
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
-import com.kyant.backdrop.backdrops.emptyBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -201,25 +200,30 @@ fun NotesListScreen(
         viewModel.setSearchActive(false)
     }
     BackHandler(enabled = state.isSearchActive, onBack = dismissSearch)
-    val bgColor = colors.groupedBackground
+
+    val screenBg = colors.groupedBackground
     val screenBackdrop = rememberLayerBackdrop {
-        drawRect(bgColor)
+        drawRect(screenBg)
         drawContent()
     }
 
-    CompositionLocalProvider(LocalAppBackdrop provides screenBackdrop) {
+    CompositionLocalProvider(LocalLiquidBackdrop provides screenBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.groupedBackground),
+            .background(screenBg),
     ) {
+        CompositionLocalProvider(LocalLiquidBackdrop provides null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(screenBackdrop)
-                .ambientGlassCanvas(colors.groupedBackground, colors.accentGold, colors.isDark),
+                .liquidAmbientCanvas(
+                    baseColor = screenBg,
+                    accentColor = colors.accentGold,
+                    isDark = colors.isDark,
+                ),
         ) {
-            CompositionLocalProvider(LocalAppBackdrop provides null) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -503,17 +507,16 @@ fun NotesListScreen(
         }
         }
 
-        ScrollEdgeFadeMask(
-            surfaceColor = colors.groupedBackground,
-            height = statusPadding + 56.dp,
-            fromTop = true,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        ScrollEdgeFadeMask(
-            surfaceColor = colors.groupedBackground,
-            height = navBottomPadding + 88.dp,
-            fromTop = false,
-            modifier = Modifier.align(Alignment.BottomCenter),
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(statusPadding + 52.dp)
+                .liquidEdgeFadeBackdrop(
+                    edgeColor = screenBg,
+                    fromBottom = false,
+                    blurDp = 8.dp,
+                ),
         )
 
         Row(

@@ -19,6 +19,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -143,7 +145,6 @@ import com.notedpad.app.ui.components.IosButtonGroupSeparator
 import com.notedpad.app.ui.components.IosCheckbox
 import com.notedpad.app.ui.components.IosCheckboxShape
 import com.notedpad.app.ui.components.IosContextMenu
-import com.notedpad.app.ui.components.IosGlassMaterial
 import com.notedpad.app.ui.components.IosHairlineDivider
 import com.notedpad.app.ui.components.IosMenuRow
 import com.notedpad.app.ui.components.IosMotion
@@ -155,13 +156,18 @@ import com.notedpad.app.ui.components.IosShapes
 import com.notedpad.app.ui.components.IosSurfaceCard
 import com.notedpad.app.ui.components.IosTextInput
 import com.notedpad.app.ui.components.IosToastKind
-import com.notedpad.app.ui.components.LocalAppBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.notedpad.app.ui.components.LocalAppSharedTransition
 import com.notedpad.app.ui.components.LocalAppToastController
+import com.notedpad.app.ui.components.LocalLiquidBackdrop
+import com.notedpad.app.ui.components.LiquidSurfaceStyle
 import com.notedpad.app.ui.components.MoveFolderDialog
-import com.notedpad.app.ui.components.ScrollEdgeFadeMask
-import com.notedpad.app.ui.components.ambientGlassCanvas
 import com.notedpad.app.ui.components.iosAboveSharedMorph
 import com.notedpad.app.ui.components.iosSharedBounds
+import com.notedpad.app.ui.components.liquidAmbientCanvas
+import com.notedpad.app.ui.components.liquidEdgeFadeBackdrop
+import com.notedpad.app.ui.components.liquidGlassSurface
 import com.notedpad.app.ui.components.rememberIosToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
 import com.notedpad.app.ui.lock.PinDialog
@@ -170,8 +176,6 @@ import com.notedpad.app.ui.notes.shareMarkdown
 import com.notedpad.app.ui.theme.NotesColors
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 private sealed interface SketchMorphSession {
@@ -186,7 +190,7 @@ private sealed interface SketchMorphSession {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun NoteEditorScreen(
     viewModel: NoteEditorViewModel,
@@ -388,18 +392,21 @@ fun NoteEditorScreen(
         }
     }
 
-    val paperColor = colors.editorPaper
+    val screenBg = colors.editorPaper
     val screenBackdrop = rememberLayerBackdrop {
-        drawRect(paperColor)
+        drawRect(screenBg)
         drawContent()
     }
-    CompositionLocalProvider(LocalAppBackdrop provides screenBackdrop) {
+
+    CompositionLocalProvider(LocalLiquidBackdrop provides screenBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.editorPaper),
+            .background(screenBg),
     ) {
         val sketchReducedMotion = NotesTheme.reducedMotion
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalAppSharedTransition provides this@SharedTransitionLayout) {
         AnimatedContent(
             targetState = sketchSession,
             transitionSpec = {
@@ -445,13 +452,18 @@ fun NoteEditorScreen(
         // One shared surface for both states, so unlocking cross-fades the content inside it
         // (lock screen settles back, the note rises in) instead of swapping the whole page.
         val lockSwapReducedMotion = NotesTheme.reducedMotion
+        CompositionLocalProvider(LocalLiquidBackdrop provides null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(screenBackdrop)
-                .ambientGlassCanvas(colors.editorPaper, colors.accentGold, colors.isDark, strength = 0.65f),
+                .liquidAmbientCanvas(
+                    baseColor = screenBg,
+                    accentColor = colors.accentGold,
+                    isDark = colors.isDark,
+                    strength = 0.60f,
+                ),
         ) {
-            CompositionLocalProvider(LocalAppBackdrop provides null) {
         AnimatedContent(
             targetState = note.isLocked && !state.isUnlocked,
             transitionSpec = {
@@ -622,38 +634,7 @@ fun NoteEditorScreen(
             }
         }
         }
-            }
         }
-
-        // Top Floating Navigation Bar
-        // Scroll edge effect: note content fades before it slides under the clear-glass buttons,
-        // so their labels stay legible without frosting the glass.
-        ScrollEdgeFadeMask(
-            surfaceColor = colors.editorPaper,
-            height = statusPadding + 64.dp,
-            fromTop = true,
-            edgeAlpha = 0.36f,
-            midAlpha = 0.12f,
-            blurDp = 10.dp,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        AnimatedVisibility(
-            visible = state.isUnlocked,
-            enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)),
-            exit = fadeOut(IosMotion.fastExit(NotesTheme.reducedMotion)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                // Rides above the keyboard together with the toolbar.
-                .windowInsetsPadding(WindowInsets.ime),
-        ) {
-            ScrollEdgeFadeMask(
-                surfaceColor = colors.editorPaper,
-                height = navBottomPadding + 82.dp,
-                fromTop = false,
-                edgeAlpha = 0.34f,
-                midAlpha = 0.12f,
-                blurDp = 10.dp,
-            )
         }
 
         Row(
@@ -1258,20 +1239,17 @@ fun NoteEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .background(
-                            // Soft, not opaque: photos and colours still show through the clear glass.
-                            Brush.verticalGradient(
-                                0f to colors.editorPaper.copy(alpha = 0f),
-                                0.45f to colors.editorPaper.copy(alpha = 0.34f),
-                                1f to colors.editorPaper.copy(alpha = 0.48f),
-                            ),
+                        .liquidEdgeFadeBackdrop(
+                            edgeColor = colors.editorPaper,
+                            fromBottom = true,
+                            blurDp = 10.dp,
                         ),
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime))
-                        .background(colors.editorPaper.copy(alpha = 0.48f)),
+                        .background(colors.editorPaper.copy(alpha = 0.68f)),
                 )
             }
         }
@@ -1566,6 +1544,8 @@ fun NoteEditorScreen(
         }
                 }
             }
+        }
+        }
         }
     }
 
@@ -2369,15 +2349,24 @@ private fun ParagraphStyleTrack(
     )
 
     Box(modifier = modifier, contentAlignment = Alignment.CenterStart) {
-        if (capsulePlaced) {
+        if (capsulePlaced && capsuleAlpha > 0.01f && capsuleW.value > 1f) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(capsuleX.value.roundToInt(), 0) }
                     .width(with(density) { capsuleW.value.toDp() })
                     .height(34.dp)
                     .graphicsLayer { alpha = capsuleAlpha }
-                    .clip(IosShapes.Pill)
-                    .background(selectedTint),
+                    .liquidGlassSurface(
+                        shape = IosShapes.Pill,
+                        style = LiquidSurfaceStyle.Clear,
+                        tintColor = selectedTint,
+                        tintAlpha = if (colors.isDark) 0.24f else 0.30f,
+                        blurDp = 2.dp,
+                        refractionHeightDp = 8.dp,
+                        refractionAmountDp = 16.dp,
+                        chromaticAberration = true,
+                        elevatedShadow = false,
+                    ),
             )
         }
         Row(

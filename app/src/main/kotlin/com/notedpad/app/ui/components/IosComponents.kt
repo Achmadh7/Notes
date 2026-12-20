@@ -1,15 +1,12 @@
 package com.notedpad.app.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.SideEffect
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -51,17 +48,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,7 +61,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -87,8 +76,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
@@ -158,123 +145,6 @@ fun TactileKey(
 }
 
 @Composable
-fun Modifier.ambientGlassCanvas(
-    baseColor: Color,
-    accentColor: Color,
-    isDark: Boolean,
-    strength: Float = 1f,
-): Modifier = drawBehind {
-    drawRect(baseColor)
-    if (strength <= 0f) return@drawBehind
-    val topGlow = if (isDark) {
-        accentColor.copy(alpha = 0.048f * strength)
-    } else {
-        Color.White.copy(alpha = 0.55f * strength)
-    }
-    val bottomGlow = if (isDark) {
-        Color(0xFF282B36).copy(alpha = 0.14f * strength)
-    } else {
-        accentColor.copy(alpha = 0.055f * strength)
-    }
-    val topRadius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
-    val botRadius = (size.maxDimension * 0.70f).coerceAtLeast(1f)
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(topGlow, Color.Transparent),
-            center = Offset(size.width * 0.18f, 0f),
-            radius = topRadius,
-        ),
-    )
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(bottomGlow, Color.Transparent),
-            center = Offset(size.width * 0.86f, size.height),
-            radius = botRadius,
-        ),
-    )
-}
-
-@Composable
-fun ScrollEdgeFadeMask(
-    surfaceColor: Color,
-    height: Dp,
-    fromTop: Boolean,
-    modifier: Modifier = Modifier,
-    // Scroll edge effect strength: alpha at the screen edge and halfway in.
-    edgeAlpha: Float = 0.14f,
-    midAlpha: Float = 0.04f,
-    blurDp: Dp = 8.dp,
-) {
-    val stops = if (fromTop) {
-        listOf(
-            surfaceColor.copy(alpha = edgeAlpha),
-            surfaceColor.copy(alpha = midAlpha),
-            surfaceColor.copy(alpha = 0f),
-        )
-    } else {
-        listOf(
-            surfaceColor.copy(alpha = 0f),
-            surfaceColor.copy(alpha = midAlpha),
-            surfaceColor.copy(alpha = edgeAlpha),
-        )
-    }
-    val backdrop = LocalAppBackdrop.current
-    val useProgressiveBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
-        backdrop != null &&
-        blurDp > 0.dp
-    val density = LocalDensity.current
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height),
-    ) {
-        // Progressive edge blur (gradient_glass concept) masked softly to 0% toward center.
-        if (useProgressiveBlur && backdrop != null) {
-            val blurPx = with(density) { blurDp.toPx() }
-            val maskStops = if (fromTop) {
-                arrayOf(
-                    0f to Color.Black,
-                    0.42f to Color.Black.copy(alpha = 0.85f),
-                    1f to Color.Transparent,
-                )
-            } else {
-                arrayOf(
-                    0f to Color.Transparent,
-                    0.58f to Color.Black.copy(alpha = 0.85f),
-                    1f to Color.Black,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(colorStops = maskStops),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { RectangleShape },
-                        effects = { blur(blurPx) },
-                        highlight = { null },
-                        shadow = { null },
-                        innerShadow = { null },
-                    ),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(stops)),
-        )
-    }
-}
-
-@Composable
 fun IosHairlineDivider(
     modifier: Modifier = Modifier,
     startInset: Dp = 16.dp,
@@ -332,7 +202,6 @@ fun IosSearchPillContent(
         Spacer(modifier = Modifier.width(8.dp))
 
         val pillReducedMotion = NotesTheme.reducedMotion
-        // Keep the last label so the chip can animate out after the filter is cleared.
         var lastLayerLabel by remember { mutableStateOf(activeLayerLabel) }
         SideEffect { if (!activeLayerLabel.isNullOrBlank()) lastLayerLabel = activeLayerLabel }
         val shownLayerLabel = if (!activeLayerLabel.isNullOrBlank()) activeLayerLabel else lastLayerLabel
@@ -341,33 +210,33 @@ fun IosSearchPillContent(
             enter = IosMotion.slotEnter(pillReducedMotion),
             exit = IosMotion.slotExit(pillReducedMotion),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier
-                    .clip(IosShapes.Pill)
-                    .background(colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.16f))
-                    .clickable(enabled = onClearLayer != null) { onClearLayer?.invoke() }
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                BasicText(
-                    text = shownLayerLabel.orEmpty(),
-                    style = typography.caption.copy(
-                        color = colors.accentGold,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    maxLines = 1,
-                )
-                Image(
-                    imageVector = NotesIcons.Close,
-                    contentDescription = "Clear filter",
-                    colorFilter = ColorFilter.tint(colors.accentGold),
-                    modifier = Modifier.size(11.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .clip(IosShapes.Pill)
+                        .background(colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.16f))
+                        .clickable(enabled = onClearLayer != null) { onClearLayer?.invoke() }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BasicText(
+                        text = shownLayerLabel.orEmpty(),
+                        style = typography.caption.copy(
+                            color = colors.accentGold,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                    )
+                    Image(
+                        imageVector = NotesIcons.Close,
+                        contentDescription = "Clear filter",
+                        colorFilter = ColorFilter.tint(colors.accentGold),
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
             }
-            Spacer(modifier = Modifier.width(6.dp))
-          }
         }
 
         AnimatedContent(
@@ -432,24 +301,23 @@ fun IosSearchPillContent(
             enter = IosMotion.popEnter(pillReducedMotion),
             exit = IosMotion.popExit(pillReducedMotion),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                imageVector = NotesIcons.XmarkCircleFill,
-                contentDescription = "Clear",
-                colorFilter = ColorFilter.tint(colors.labelSecondary),
-                modifier = Modifier
-                    .size(20.dp)
-                    .clickable(onClick = { onQueryChange("") }),
-            )
-            if (showCancelText) Spacer(modifier = Modifier.width(8.dp))
-          }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    imageVector = NotesIcons.XmarkCircleFill,
+                    contentDescription = "Clear",
+                    colorFilter = ColorFilter.tint(colors.labelSecondary),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable(onClick = { onQueryChange("") }),
+                )
+                if (showCancelText) Spacer(modifier = Modifier.width(8.dp))
+            }
         }
 
-        val reducedMotion = NotesTheme.reducedMotion
         AnimatedVisibility(
             visible = isActive && showCancelText,
-            enter = fadeIn(IosMotion.fastFade(reducedMotion)) + scaleIn(IosMotion.standardSpring(reducedMotion), initialScale = 0.92f),
-            exit = fadeOut(IosMotion.fastExit(reducedMotion)) + scaleOut(IosMotion.fastExit(reducedMotion), targetScale = 0.94f),
+            enter = IosMotion.popEnter(pillReducedMotion),
+            exit = IosMotion.popExit(pillReducedMotion),
         ) {
             BasicText(
                 text = "Cancel",
@@ -491,8 +359,7 @@ val LocalAppOverlayHost = staticCompositionLocalOf<IosOverlayController?> { null
 @Composable
 fun IosDialogContainer(
     horizontalPadding: Dp = 28.dp,
-    scrimMaxAlpha: Float = IosGlassDefaults.DialogScrimAlpha,
-    // Liquid Glass Card look: tinted glass of this colour/alpha with a light blur. Null = frosted pane.
+    scrimMaxAlpha: Float = 0.45f,
     cardColor: Color? = null,
     cardTintAlpha: Float? = null,
     cardBlurDp: Dp? = null,
@@ -525,8 +392,7 @@ fun IosDialogContainer(
     }
 
     val overlayHost = LocalAppOverlayHost.current
-    val capturedBackdrop = currentAppBackdrop()
-
+    val capturedBackdrop = currentLiquidBackdrop()
     if (overlayHost != null) {
         val entryKey = remember { Any() }
         val latestOverlay by rememberUpdatedState<@Composable () -> Unit> {
@@ -633,15 +499,15 @@ private fun IosDialogOverlayContent(
                     onClick = {},
                 ),
             shape = cardShape,
-            material = if (cardColor != null) IosGlassMaterial.Tinted else IosGlassMaterial.Frosted,
+            style = if (cardColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Frosted,
             backgroundColor = cardColor,
-            blurDp = cardBlurDp ?: IosGlassDefaults.PaneBlur,
-            tintAlpha = cardTintAlpha ?: if (colors.isDark) IosGlassDefaults.PaneTintDark else IosGlassDefaults.PaneTintLight,
+            blurDp = cardBlurDp ?: 18.dp,
+            tintAlpha = cardTintAlpha ?: if (colors.isDark) 0.62f else 0.78f,
             backdrop = backdrop,
             provideNestedGlass = true,
-            backdropBrightness = backdropBrightness,
-            backdropContrast = backdropContrast,
-            backdropSaturation = backdropSaturation,
+            brightness = backdropBrightness,
+            contrast = backdropContrast,
+            saturation = backdropSaturation,
             content = content,
         )
     }
@@ -750,7 +616,6 @@ fun IosTextInputDialog(
     }
 }
 
-/** Two-button confirmation for destructive actions (Cancel | red confirm). */
 @Composable
 fun IosConfirmDialog(
     title: String,
@@ -850,7 +715,6 @@ fun MoveFolderDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = !isCurrent) {
-                            // Act, then close with the dialog's own exit animation (onDismiss clears state).
                             onSelectFolder(folder)
                             dismiss()
                         }

@@ -89,7 +89,6 @@ import com.notedpad.app.data.model.SketchStroke
 import com.notedpad.app.ui.components.IosButtonGroup
 import com.notedpad.app.ui.components.IosButtonGroupItem
 import com.notedpad.app.ui.components.IosButtonGroupSeparator
-import com.notedpad.app.ui.components.IosGlassMaterial
 import com.notedpad.app.ui.components.IosMotion
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
@@ -100,17 +99,17 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.notedpad.app.ui.components.IosPillButton
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.IosPlainPanel
 import com.notedpad.app.ui.components.IosRangeSlider
 import com.notedpad.app.ui.components.IosRowHeights
 import com.notedpad.app.ui.components.IosSegmentedTabs
 import com.notedpad.app.ui.components.IosShapes
 import com.notedpad.app.ui.components.IosSurfaceCard
-import com.notedpad.app.ui.components.LocalAppBackdrop
+import com.notedpad.app.ui.components.LocalLiquidBackdrop
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -502,8 +501,8 @@ fun InlineSketchBlockView(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .background(sketchBg)
-                .layerBackdrop(sketchCardBackdrop),
+                .layerBackdrop(sketchCardBackdrop)
+                .background(sketchBg),
         ) {
             drawSketchStrokes(block.strokes)
         }
@@ -622,9 +621,9 @@ fun NoteSketchOverlay(
         drawContent()
     }
 
-    CompositionLocalProvider(LocalAppBackdrop provides sketchBackdrop) {
     // No full-screen background here: the morphing canvas carries overlayBg. A background on this
     // Box fades in over the editor and hides the canvas growing out of the pen button.
+    CompositionLocalProvider(LocalLiquidBackdrop provides sketchBackdrop) {
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -632,6 +631,7 @@ fun NoteSketchOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(morphModifier)
+                    .layerBackdrop(sketchBackdrop)
                     .background(overlayBg)
                     .graphicsLayer {
                         scaleX = zoomScale
@@ -639,7 +639,6 @@ fun NoteSketchOverlay(
                         translationX = panX
                         translationY = panY
                     }
-                    .layerBackdrop(sketchBackdrop)
                     .onSizeChanged { if (it.width > 0 && it.height > 0) canvasSize = it }
                     .pointerInput(selectedTool, selectedColorArgb, activeStrokeWidth, snapLines, zoomScale, panX, panY) {
                         fun toNorm(offset: Offset): Pair<Float, Float> {

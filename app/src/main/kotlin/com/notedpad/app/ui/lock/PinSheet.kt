@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import com.notedpad.app.ui.components.IosSelectionCircle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,8 +51,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.notedpad.app.ui.components.IosDialogContainer
+import com.notedpad.app.ui.components.IosLiquidToggle
 import com.notedpad.app.ui.components.IosMotion
-import com.notedpad.app.ui.components.TactileKey
+import com.notedpad.app.ui.components.IosPillButton
+import com.notedpad.app.ui.components.LiquidSurfaceStyle
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
 import kotlinx.coroutines.launch
@@ -256,20 +257,19 @@ fun PinDialog(
                                 .clickable { enableBiometricChoice = !enableBiometricChoice }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            IosSelectionCircle(
-                                selected = enableBiometricChoice,
-                                size = 18.dp,
-                                checkColor = Color.Black,
-                                idleBorder = colors.labelSecondary,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
                             BasicText(
                                 text = "Use Biometric Unlock",
                                 style = typography.footnote.copy(
                                     color = colors.labelPrimary,
                                     fontWeight = FontWeight.Medium,
                                 ),
+                            )
+                            IosLiquidToggle(
+                                checked = enableBiometricChoice,
+                                onCheckedChange = { enableBiometricChoice = it },
+                                contentDescription = "Use Biometric Unlock",
                             )
                         }
                     }
@@ -306,10 +306,11 @@ fun PinDialog(
                                 onRequestBiometric != null
 
                             if (showBioBtn) {
-                                TactileKey(
+                                IosPillButton(
                                     onClick = { onRequestBiometric.invoke() },
                                     modifier = Modifier.size(68.dp),
                                     shape = CircleShape,
+                                    style = LiquidSurfaceStyle.Clear,
                                 ) {
                                     Image(
                                         imageVector = NotesIcons.FaceIdFingerprint,
@@ -327,7 +328,7 @@ fun PinDialog(
                                 onClick = { onDigitPressed('0') },
                             )
 
-                            TactileKey(
+                            IosPillButton(
                                 onClick = {
                                     if (enteredPin.isNotEmpty()) {
                                         enteredPin = enteredPin.dropLast(1)
@@ -336,6 +337,7 @@ fun PinDialog(
                                 enabled = enteredPin.isNotEmpty(),
                                 modifier = Modifier.size(68.dp),
                                 shape = CircleShape,
+                                style = LiquidSurfaceStyle.Clear,
                             ) {
                                 Image(
                                     imageVector = NotesIcons.Backspace,
@@ -365,10 +367,11 @@ private fun KeypadDigitButton(
     onClick: () -> Unit,
 ) {
     val colors = NotesTheme.colors
-    TactileKey(
+    IosPillButton(
         onClick = onClick,
         modifier = Modifier.size(68.dp),
         shape = CircleShape,
+        style = LiquidSurfaceStyle.Clear,
     ) {
         BasicText(
             text = digit.toString(),

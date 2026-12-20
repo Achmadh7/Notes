@@ -5,3 +5,4 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep class com.notedpad.app.data.model.** { *; }
+-keep class com.kyant.backdrop.** { *; }

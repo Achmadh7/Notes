@@ -38,7 +38,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.security.NoteLockManager
-import com.notedpad.app.ui.components.IosAppLaunchContainer
 import com.notedpad.app.ui.components.IosMotion
 import com.notedpad.app.ui.components.IosOverlayController
 import com.notedpad.app.ui.components.IosToastHost
@@ -46,7 +45,7 @@ import com.notedpad.app.ui.components.LocalAppAnimatedVisibility
 import com.notedpad.app.ui.components.LocalAppOverlayHost
 import com.notedpad.app.ui.components.LocalAppSharedTransition
 import com.notedpad.app.ui.components.LocalAppToastController
-import com.notedpad.app.ui.components.ProvideGlassTiltLight
+import com.notedpad.app.ui.components.ProvideLiquidLightAngle
 import com.notedpad.app.ui.components.rememberIosToastController
 import com.notedpad.app.ui.editor.NoteEditorScreen
 import com.notedpad.app.ui.editor.NoteEditorViewModel
@@ -151,18 +150,23 @@ fun NotedpadApp(
         drawContent()
     }
 
-    ProvideGlassTiltLight(reducedMotion = reducedMotion) {
-    CompositionLocalProvider(
-        LocalAppOverlayHost provides overlayController,
-        LocalAppToastController provides toastController,
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(rootBackdrop),
-            ) {
-            IosAppLaunchContainer(reducedMotion = reducedMotion) {
+    ProvideLiquidLightAngle(reducedMotion = reducedMotion) {
+        CompositionLocalProvider(
+            LocalAppOverlayHost provides overlayController,
+            LocalAppToastController provides toastController,
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (toastController.current != null) {
+                                Modifier.layerBackdrop(rootBackdrop)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalAppSharedTransition provides this@SharedTransitionLayout) {
                 // Unified iOS-style push/pop across Folders, NotesList, and NoteEditor:
@@ -296,20 +300,19 @@ fun NotedpadApp(
         }
                     }
                 }
-            }
             overlayController.RenderAll()
             }
             IosToastHost(
                 controller = toastController,
                 fromTop = true,
-                backdrop = rootBackdrop,
                 accentColor = colors.accentGold,
+                backdrop = rootBackdrop,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
+            }
         }
-    }
     }
 }
