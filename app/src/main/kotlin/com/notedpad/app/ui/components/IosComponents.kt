@@ -50,9 +50,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -151,6 +153,43 @@ fun TactileKey(
             },
         contentAlignment = Alignment.Center,
         content = content,
+    )
+}
+
+@Composable
+fun Modifier.ambientGlassCanvas(
+    baseColor: Color,
+    accentColor: Color,
+    isDark: Boolean,
+    strength: Float = 1f,
+): Modifier = drawBehind {
+    drawRect(baseColor)
+    if (strength <= 0f) return@drawBehind
+    val topGlow = if (isDark) {
+        accentColor.copy(alpha = 0.048f * strength)
+    } else {
+        Color.White.copy(alpha = 0.55f * strength)
+    }
+    val bottomGlow = if (isDark) {
+        Color(0xFF282B36).copy(alpha = 0.14f * strength)
+    } else {
+        accentColor.copy(alpha = 0.055f * strength)
+    }
+    val topRadius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
+    val botRadius = (size.maxDimension * 0.70f).coerceAtLeast(1f)
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(topGlow, Color.Transparent),
+            center = Offset(size.width * 0.18f, 0f),
+            radius = topRadius,
+        ),
+    )
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(bottomGlow, Color.Transparent),
+            center = Offset(size.width * 0.86f, size.height),
+            radius = botRadius,
+        ),
     )
 }
 

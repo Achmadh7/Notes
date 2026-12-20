@@ -771,6 +771,7 @@ fun IosButtonGroup(
     val density = LocalDensity.current
     val reducedMotion = NotesTheme.reducedMotion
     val resolvedBackdrop = backdrop ?: LocalParentGlassBackdrop.current ?: currentAppBackdrop()
+    val groupLayer = rememberLayerBackdrop()
     // Shared lens (Liquid Glass Button Group): pressing any item swells the whole body.
     var pressedItems by remember { mutableIntStateOf(0) }
     val pressTracker = remember { ButtonGroupPressTracker { delta -> pressedItems = (pressedItems + delta).coerceAtLeast(0) } }
@@ -781,7 +782,10 @@ fun IosButtonGroup(
     )
     val swellX = if (reducedMotion) 1f else 1f + 0.035f * pressProgress
     val swellY = if (reducedMotion) 1f else 1f + 0.025f * pressProgress
-    CompositionLocalProvider(LocalButtonGroupPress provides pressTracker) {
+    CompositionLocalProvider(
+        LocalButtonGroupPress provides pressTracker,
+        LocalParentGlassBackdrop provides groupLayer,
+    ) {
     Row(
         modifier = modifier
             .height(height)
@@ -795,6 +799,7 @@ fun IosButtonGroup(
                 explicitAlpha = tintColor?.alpha?.let { it + 0.04f * pressProgress },
                 refractionHeightDp = 14.dp + 3.dp * pressProgress,
                 refractionAmountDp = 28.dp + 6.dp * pressProgress,
+                exportedBackdrop = groupLayer,
                 layerBlock = {
                     scaleX = swellX
                     scaleY = swellY
@@ -844,6 +849,8 @@ fun IosButtonGroupItem(
         label = "IosButtonGroupItemBg",
     )
     // Transient fluid glass lens: appears on press and fades smoothly on release.
+    val density = LocalDensity.current
+    val itemBackdrop = LocalParentGlassBackdrop.current ?: currentAppBackdrop()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressLens by animateFloatAsState(
@@ -852,9 +859,7 @@ fun IosButtonGroupItem(
         else tween(durationMillis = if (reducedMotion) 90 else 200, easing = IosMotion.EaseOut),
         label = "IosButtonGroupItemLens",
     )
-    val lensFill = if (colors.isDark) Color.White.copy(alpha = 0.13f * pressLens)
-    else Color.Black.copy(alpha = 0.07f * pressLens)
-    val lensRim = Color.White.copy(alpha = (if (colors.isDark) 0.36f else 0.50f) * pressLens)
+    val lensTint = if (colors.isDark) Color.White else Color.Black
     val lensScale = if (reducedMotion) 1f else 1f + 0.04f * pressLens
     val groupPress = LocalButtonGroupPress.current
     if (groupPress != null) {
@@ -873,15 +878,6 @@ fun IosButtonGroupItem(
             }
             .clip(shape)
             .background(bgColor)
-            .then(
-                if (pressLens > 0.01f) {
-                    Modifier
-                        .background(lensFill, shape)
-                        .border(0.65.dp, lensRim, shape)
-                } else {
-                    Modifier
-                },
-            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -895,8 +891,29 @@ fun IosButtonGroupItem(
                 if (!enabled) disabled()
             },
         contentAlignment = Alignment.Center,
-        content = content,
-    )
+    ) {
+        if (pressLens > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .kyantGlassSurface(
+                        backdrop = itemBackdrop,
+                        shape = shape,
+                        material = IosGlassMaterial.Clear,
+                        tintColor = lensTint,
+                        isDark = colors.isDark,
+                        density = density,
+                        explicitAlpha = (if (colors.isDark) 0.13f else 0.07f) * pressLens,
+                        explicitBlurDp = 0.dp,
+                        refractionHeightDp = 8.dp * pressLens,
+                        refractionAmountDp = 16.dp * pressLens,
+                        chromatic = true,
+                        elevatedShadow = false,
+                    ),
+            )
+        }
+        content()
+    }
 }
 
 @Composable
@@ -1880,7 +1897,7 @@ fun IosContextMenu(
     val latestContent by rememberUpdatedState(content)
     val density = LocalDensity.current
 
-    if (overlayHost != null && (anchorBounds != null || mode == IosDropdownMode.Center || alignment == Alignment.Center)) {
+    if (overlayHost != null) {
         val menuKey = remember { Any() }
         val openAnim = remember { Animatable(0f) }
         var isMounted by remember { mutableStateOf(expanded) }
@@ -1914,7 +1931,7 @@ fun IosContextMenu(
             BackHandler(enabled = !isClosing, onBack = ::requestDismiss)
             val rawT = openAnim.value
             val clampedT = rawT.coerceIn(0f, 1f)
-            val isCentered = mode == IosDropdownMode.Center || alignment == Alignment.Center
+            val isCentered = mode == IosDropdownMode.Center || alignment == Alignment.Center || anchorBounds == null
             val neckFillColor = if (colors.isDark) {
                 DarkFrostedPaneBase.copy(alpha = IosGlassDefaults.MenuTintDark)
             } else {

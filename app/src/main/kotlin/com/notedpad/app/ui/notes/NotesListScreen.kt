@@ -109,6 +109,7 @@ import com.notedpad.app.ui.components.LocalAppBackdrop
 import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.MoveFolderDialog
 import com.notedpad.app.ui.components.ScrollEdgeFadeMask
+import com.notedpad.app.ui.components.ambientGlassCanvas
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.components.rememberIosToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
@@ -215,15 +216,14 @@ fun NotesListScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.groupedBackground)
-                .layerBackdrop(screenBackdrop),
+                .layerBackdrop(screenBackdrop)
+                .ambientGlassCanvas(colors.groupedBackground, colors.accentGold, colors.isDark),
         ) {
             CompositionLocalProvider(LocalAppBackdrop provides null) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.groupedBackground)
                 .then(
                     if (state.isSearchActive) {
                         Modifier.clickable(

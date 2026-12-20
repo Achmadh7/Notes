@@ -116,6 +116,7 @@ import com.notedpad.app.ui.components.IosTextInputDialog
 import com.notedpad.app.ui.components.LocalAppBackdrop
 import com.notedpad.app.ui.components.ScrollEdgeFadeMask
 import com.notedpad.app.ui.components.TactileKey
+import com.notedpad.app.ui.components.ambientGlassCanvas
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.NotesTheme
@@ -196,8 +197,8 @@ fun FoldersScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.groupedBackground)
-                .layerBackdrop(screenBackdrop),
+                .layerBackdrop(screenBackdrop)
+                .ambientGlassCanvas(colors.groupedBackground, colors.accentGold, colors.isDark),
         ) {
             CompositionLocalProvider(LocalAppBackdrop provides null) {
             AnimatedContent(

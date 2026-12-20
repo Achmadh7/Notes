@@ -159,6 +159,7 @@ import com.notedpad.app.ui.components.LocalAppBackdrop
 import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.MoveFolderDialog
 import com.notedpad.app.ui.components.ScrollEdgeFadeMask
+import com.notedpad.app.ui.components.ambientGlassCanvas
 import com.notedpad.app.ui.components.iosAboveSharedMorph
 import com.notedpad.app.ui.components.iosSharedBounds
 import com.notedpad.app.ui.components.rememberIosToastController
@@ -447,8 +448,8 @@ fun NoteEditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.editorPaper)
-                .layerBackdrop(screenBackdrop),
+                .layerBackdrop(screenBackdrop)
+                .ambientGlassCanvas(colors.editorPaper, colors.accentGold, colors.isDark, strength = 0.65f),
         ) {
             CompositionLocalProvider(LocalAppBackdrop provides null) {
         AnimatedContent(
@@ -512,7 +513,6 @@ fun NoteEditorScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(colors.editorPaper)
                     .drawBehind {
                         drawPaperPattern(
                             paperStyle = note.paperStyle,
@@ -632,8 +632,9 @@ fun NoteEditorScreen(
             surfaceColor = colors.editorPaper,
             height = statusPadding + 64.dp,
             fromTop = true,
-            edgeAlpha = 0.92f,
-            midAlpha = 0.55f,
+            edgeAlpha = 0.36f,
+            midAlpha = 0.12f,
+            blurDp = 10.dp,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         AnimatedVisibility(
@@ -649,8 +650,9 @@ fun NoteEditorScreen(
                 surfaceColor = colors.editorPaper,
                 height = navBottomPadding + 82.dp,
                 fromTop = false,
-                edgeAlpha = 0.90f,
-                midAlpha = 0.55f,
+                edgeAlpha = 0.34f,
+                midAlpha = 0.12f,
+                blurDp = 10.dp,
             )
         }
 
@@ -1260,8 +1262,8 @@ fun NoteEditorScreen(
                             // Soft, not opaque: photos and colours still show through the clear glass.
                             Brush.verticalGradient(
                                 0f to colors.editorPaper.copy(alpha = 0f),
-                                0.45f to colors.editorPaper.copy(alpha = 0.55f),
-                                1f to colors.editorPaper.copy(alpha = 0.72f),
+                                0.45f to colors.editorPaper.copy(alpha = 0.34f),
+                                1f to colors.editorPaper.copy(alpha = 0.48f),
                             ),
                         ),
                 )
@@ -1269,7 +1271,7 @@ fun NoteEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime))
-                        .background(colors.editorPaper.copy(alpha = 0.72f)),
+                        .background(colors.editorPaper.copy(alpha = 0.48f)),
                 )
             }
         }
