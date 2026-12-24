@@ -24,8 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
@@ -33,7 +31,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -161,7 +158,6 @@ import com.notedpad.app.ui.components.CouiPlainPanel
 import com.notedpad.app.ui.theme.CouiRowHeights
 import com.notedpad.app.ui.components.CouiSegmentedTabs
 import com.notedpad.app.ui.theme.CouiShapes
-import com.notedpad.app.ui.components.CouiGlassCard
 import com.notedpad.app.ui.components.CouiTextInput
 import com.notedpad.app.ui.components.CouiToastKind
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -338,6 +334,8 @@ fun NoteEditorScreen(
         pendingScanUri = null
         if (success && uri != null) {
             capturedScanUri = uri
+        } else {
+            NoteMediaStorage.deleteCameraScanFile(context, uri)
         }
     }
 
@@ -1856,7 +1854,10 @@ fun NoteEditorScreen(
         ScanPreviewDialog(
             context = context,
             scanUri = scanPreviewUri,
-            onCancel = { capturedScanUri = null },
+            onCancel = {
+                capturedScanUri = null
+                NoteMediaStorage.deleteCameraScanFile(context, scanPreviewUri)
+            },
             onSave = { mode, rotDeg ->
                 capturedScanUri = null
                 scope.launch {
@@ -1866,6 +1867,7 @@ fun NoteEditorScreen(
                         enhanceMode = mode,
                         rotationDeg = rotDeg,
                     )
+                    NoteMediaStorage.deleteCameraScanFile(context, scanPreviewUri)
                     if (savedPath != null) {
                         viewModel.insertImage(savedPath)
                         toastController.show(title = "Document scanned")

@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -108,7 +107,6 @@ import com.notedpad.app.ui.components.CouiRangeSlider
 import com.notedpad.app.ui.theme.CouiRowHeights
 import com.notedpad.app.ui.components.CouiSegmentedTabs
 import com.notedpad.app.ui.theme.CouiShapes
-import com.notedpad.app.ui.components.CouiGlassCard
 import com.notedpad.app.ui.components.LocalLiquidBackdrop
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.AppTheme
@@ -135,8 +133,7 @@ object NoteMediaStorage {
     suspend fun copyImageToInternalStorage(
         context: Context,
         uri: Uri,
-        enhanceDocument: Boolean = false,
-        enhanceMode: ScanEnhanceMode = if (enhanceDocument) ScanEnhanceMode.DOCUMENT else ScanEnhanceMode.ORIGINAL,
+        enhanceMode: ScanEnhanceMode = ScanEnhanceMode.ORIGINAL,
         rotationDeg: Int = 0,
     ): String? =
         withContext(Dispatchers.IO) {
@@ -200,8 +197,24 @@ object NoteMediaStorage {
 
     fun createCameraScanUri(context: Context): Uri {
         val dir = File(context.cacheDir, "camera_scans").apply { mkdirs() }
+        pruneOldFiles(dir)
         val file = File(dir, "scan_${UUID.randomUUID()}.jpg")
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    fun deleteCameraScanFile(context: Context, uri: Uri?) {
+        val name = uri?.lastPathSegment ?: return
+        val file = File(File(context.cacheDir, "camera_scans"), name)
+        if (file.exists()) {
+            file.delete()
+        }
+    }
+
+    private fun pruneOldFiles(dir: File, maxAgeMs: Long = 24L * 60L * 60L * 1000L) {
+        val cutoff = System.currentTimeMillis() - maxAgeMs
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile && f.lastModified() < cutoff) f.delete()
+        }
     }
 
     private fun applyColorMatrix(
@@ -1167,9 +1180,20 @@ object NoteAudioStorage {
 
     fun stopQuietly(recorder: MediaRecorder?) {
         if (recorder == null) return
-        runCatching { recorder.stop() }
-        runCatching { recorder.reset() }
-        runCatching { recorder.release() }
+        try {
+            recorder.stop()
+        } catch (_: RuntimeException) {
+            // Stop fails cleanly if recording was shorter than a frame.
+        } finally {
+            try {
+                recorder.reset()
+            } catch (_: RuntimeException) {
+            }
+            try {
+                recorder.release()
+            } catch (_: RuntimeException) {
+            }
+        }
     }
 
     fun formatDuration(ms: Long): String {
@@ -1586,7 +1610,7 @@ fun AudioRecordBar(
                 BasicText(
                     text = "Save",
                     style = typography.caption.copy(
-                        color = Color.Black,
+                        color = colors.onPrimary,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     modifier = Modifier.padding(horizontal = 14.dp),

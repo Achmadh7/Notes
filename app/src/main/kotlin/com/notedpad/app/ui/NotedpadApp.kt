@@ -11,7 +11,6 @@ import com.notedpad.app.data.model.SystemFolderType
 import com.notedpad.app.ui.editor.NoteMediaStorage
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -179,7 +178,7 @@ fun NotedpadApp(
                 ) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalAppSharedTransition provides this@SharedTransitionLayout) {
-                // Unified iOS-style push/pop across Folders, NotesList, and NoteEditor:
+                // Horizontal push/pop slide transition across Folders, NotesList, and NoteEditor:
                 // incoming page slides in from trailing edge; previous page drifts -25% left and dims.
                 NavHost(
             navController = navController,

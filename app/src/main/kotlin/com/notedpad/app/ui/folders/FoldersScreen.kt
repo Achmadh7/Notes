@@ -60,10 +60,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import android.os.Build
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -101,8 +100,6 @@ import com.notedpad.app.data.model.TagWithCount
 import com.notedpad.app.data.repository.AttachmentEntry
 import com.notedpad.app.data.repository.AttachmentKind
 import com.notedpad.app.ui.components.DateFormatting
-import com.notedpad.app.ui.components.CouiCheckbox
-import com.notedpad.app.ui.components.CouiCheckboxShape
 import com.notedpad.app.ui.components.CouiCountBadge
 import com.notedpad.app.ui.components.CouiDialogContainer
 import com.notedpad.app.ui.components.CouiCard
@@ -123,7 +120,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.CouiTextInput
 import com.notedpad.app.ui.components.CouiTextInputDialog
 import com.notedpad.app.ui.components.LocalLiquidBackdrop
-import com.notedpad.app.ui.components.CouiTactileKey
 import com.notedpad.app.ui.components.appSharedBounds
 import com.notedpad.app.ui.components.liquidAmbientCanvas
 import com.notedpad.app.ui.components.couiTopAppBarGlow
@@ -1133,7 +1129,7 @@ private fun CreateFolderOrSmartDialog(
                     BasicText(
                         text = "Create",
                         style = typography.headline.copy(
-                            color = Color.Black,
+                            color = colors.onPrimary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
@@ -1786,6 +1782,13 @@ private fun NotesSettingsDialog(
                 )
             }
 
+            val accentOptions = remember {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    AccentPreset.entries
+                } else {
+                    AccentPreset.entries.filter { it != AccentPreset.MONET }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(
                     text = "THEME ACCENT",
@@ -1795,9 +1798,9 @@ private fun NotesSettingsDialog(
                     ),
                 )
                 CouiSegmentedTabs(
-                    items = AccentPreset.entries,
-                    selectedIndex = AccentPreset.entries.indexOf(settings.accentPreset),
-                    onSelect = { idx -> onSelectAccentPreset(AccentPreset.entries[idx]) },
+                    items = accentOptions,
+                    selectedIndex = accentOptions.indexOf(settings.accentPreset).coerceAtLeast(0),
+                    onSelect = { idx -> onSelectAccentPreset(accentOptions[idx]) },
                     labelOf = { it.label },
                 )
             }

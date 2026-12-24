@@ -40,6 +40,10 @@ object NoteExporter {
 
     fun createPdfFile(context: Context, note: Note): File? = runCatching {
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val cutoff = System.currentTimeMillis() - 60L * 60L * 1000L
+        dir.listFiles()?.forEach { old ->
+            if (old.isFile && old.lastModified() < cutoff) old.delete()
+        }
         val safeTitle = note.displayTitle()
             .replace(Regex("""[^a-zA-Z0-9_\- ]"""), "")
             .trim()

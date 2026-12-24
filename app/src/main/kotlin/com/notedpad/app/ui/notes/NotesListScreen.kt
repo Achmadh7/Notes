@@ -1574,7 +1574,6 @@ private fun NoteGalleryCard(
                 CouiSelectionCircle(
                     selected = isSelected,
                     size = 20.dp,
-                    checkColor = Color.Black,
                     idleFill = colors.groupedBackground,
                 )
             }
