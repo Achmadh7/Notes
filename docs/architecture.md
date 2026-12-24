@@ -13,7 +13,7 @@ flowchart TD
     VMs --> Lock["NoteLockManager"]
     Repo --> Storage["NoteStorage (SqliteNotesStorage / InMemoryNoteStorage)"]
     Storage --> DB["SQLite: notedpad_notes.db (v5)"]
-    Screens --> Primitives["CouiUiTheme + AppMotion + LiquidGlassSurface + CouiPrimitives + CouiComponents"]
+    Screens --> Primitives["UiUiTheme + UiUiMotion + UiUiSurface + UiUiControls + UiUiOverlays"]
     Screens --> Media["filesDir/note_media + cacheDir/(camera_scans, exports) + FileProvider"]
 ```
 
@@ -28,14 +28,14 @@ All application code lives under `app/src/main/kotlin/com/notedpad/app/`.
 | `data/model` | Serializable models (`Folder`, `SmartFolderRule`, `Note`, `NoteBlock`), `NoteBucketer`, `MathNotesEvaluator`, `NoteLinkParser`, `WebLinkParser`, and `SmartFolderMatcher`. |
 | `data/repository` | `NotesRepository`, exposing `StateFlow` streams for folders and notes, attachment indexing, and serialized writes against `NoteStorage`. |
 | `data/security` | `NoteLockManager` and `SharedPreferencesPasscodeStore` for passcode verification, biometric preference, and in-memory unlocked session tracking. |
-| `ui/NotedpadApp.kt` | Root `SharedTransitionLayout`, `NavHost`, global overlay host, toast host, tilt-light provider, and `AppLaunchAction` routing. |
-| `ui/components` | `LiquidGlassSurface.kt` (`drawBackdrop` + rotation-vector `HighlightStyle.Default` tilt light + `couiTopAppBarGlow`), `CouiPrimitives.kt`, and `CouiComponents.kt`. |
+| `ui/NotedpadApp.kt` | Root `SharedTransitionLayout`, `NavHost`, global overlay host, toast host, and `AppLaunchAction` routing. |
+| `ui/components` | `UiUiSurface.kt` (`GlassMaterialProvider` recipes, `uiUiScrollEdgeEffect` pocket mask, `rememberUiUiAmbientBackdrop`), `UiUiControls.kt`, and `UiUiOverlays.kt`. |
 | `ui/folders` | Folder tree, manual folder reordering, Attachment Browser, Notes Settings, smart-folder creation rules, Recent Notes, and tag browser. |
 | `ui/notes` | List and gallery views, sorting, optional date grouping, search with filter droplets, multi-select actions, and Recently Deleted. |
 | `ui/editor` | `NoteEditorScreen`, `NoteEditorEngine`, `NoteEditorViewModel`, `NoteExporter` (multi-page PDF export and `PrintManager`), and rich block views (`NoteRichBlocks.kt`). |
 | `ui/lock` | PIN sheet (`PinDialog`) and `BiometricPrompt` helper (`BiometricUnlockHelper.kt`). |
 | `ui/widget` | Native `AppWidgetProvider` (`NotedpadWidgetProvider`) displaying up to 4 pinned or recent notes. |
-| `ui/theme` | `CouiUiTheme` (ColorOS 17 palettes, `CouiSquircleShape`, `CouiTypography`, `AccentPreset`), `AppMotion` (`folmeSpring` + COUI interpolators), and `NotesIcons`. |
+| `ui/theme` | `UiUiTheme.kt` (`UiUi` `SystemColors` + `#E0A500`/`#FFD60A` primary, `UiUiShapes`, `UiUiMetrics`, `UiUiTypography`), `UiUiMotion.kt` (`Spring::fromResponse`, `wellSpring`, `liquidLensSpring`, `flexSpring`), and `NotesIcons`. |
 
 ## Data model and storage
 
@@ -69,7 +69,7 @@ Soft-deleted notes keep a `deletedAt` timestamp and remain in Recently Deleted f
 
 ## UI surface rendering
 
-`CouiUiTheme` combines ColorOS 17 (`suqi8/coui`) color tokens (`#F0F1F2` light canvas / `#000000` OLED dark, `#0080FF`/`#1A8CFF` primary accent), `CouiSquircleShape` continuous corners, and COUI `TextStyles` with `ktiays/UiUi`-inspired `LiquidGlassSurface` material presets (`Clear`, `Regular`, `LiftedLens`, `Frosted`) over [`io.github.kyant0:backdrop:2.0.2`](https://github.com/Kyant0/AndroidLiquidGlass). Below Android 12 (API 31), glass surfaces fall back to solid tinted borders.
+`UiUiTheme` and `UiUiMotion` adapt [`ktiays/UiUi`](https://github.com/ktiays/UiUi)'s visual system (`SystemColors`, `GlassMaterialProvider` luminance clamping, `LiquidLensView` switches, segmented controls, sliders, `ScrollEdgeEffectView` top/bottom gradient pockets, and `FlexInteraction` GPU `Animatable` scale/press physics) using [`io.github.kyant0:backdrop:2.0.2`](https://github.com/Kyant0/AndroidLiquidGlass) and `Kyant0/Shapes` (`RoundedRectangle` and `Capsule` `RoundedRectangularShape` geometry) as the offscreen Android layer rasterizer. Top bars keep `40dp` glass controls (`Clear` renders lightweight translucent rim), floating bottom docks keep `48dp` with one primary gold CTA per screen, and the app preserves its light (`#F2F2F7` / `#E0A500`) and OLED dark (`#000000` / `#FFD60A`) colors. Below Android 12 (API 31), glass surfaces fall back to solid tinted borders.
 
 ## Security and locking
 

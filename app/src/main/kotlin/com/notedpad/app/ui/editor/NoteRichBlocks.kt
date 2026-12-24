@@ -86,10 +86,10 @@ import androidx.compose.ui.unit.dp
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.SketchPoint
 import com.notedpad.app.data.model.SketchStroke
-import com.notedpad.app.ui.components.CouiGlassButtonGroup
-import com.notedpad.app.ui.components.CouiGlassButtonGroupItem
-import com.notedpad.app.ui.components.CouiGlassButtonGroupSeparator
-import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.components.UiUiButtonGroup
+import com.notedpad.app.ui.components.UiUiButtonGroupItem
+import com.notedpad.app.ui.components.UiUiButtonGroupSeparator
+import com.notedpad.app.ui.theme.UiUiMotion
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -98,18 +98,18 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.notedpad.app.ui.components.CouiDialogContainer
-import com.notedpad.app.ui.components.CouiGlassPillButton
+import com.notedpad.app.ui.components.UiUiDialogContainer
+import com.notedpad.app.ui.components.UiUiButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.notedpad.app.ui.components.CouiPlainPanel
-import com.notedpad.app.ui.components.CouiRangeSlider
-import com.notedpad.app.ui.theme.CouiRowHeights
-import com.notedpad.app.ui.components.CouiSegmentedTabs
-import com.notedpad.app.ui.theme.CouiShapes
-import com.notedpad.app.ui.components.LocalLiquidBackdrop
+import com.notedpad.app.ui.components.UiUiPlainPanel
+import com.notedpad.app.ui.components.UiUiSlider
+import com.notedpad.app.ui.theme.UiUiMetrics
+import com.notedpad.app.ui.components.UiUiSegmentedControl
+import com.notedpad.app.ui.theme.UiUiShapes
+import com.notedpad.app.ui.components.LocalUiUiBackdrop
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.UiUiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -284,8 +284,8 @@ fun InlineTableBlockView(
     onConvertToText: () -> Unit,
     onDeleteTable: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     val shape = RoundedCornerShape(12.dp)
     val borderColor = if (isFocused) colors.primary.copy(alpha = 0.72f) else colors.separator
 
@@ -367,20 +367,20 @@ fun InlineTableBlockView(
 
         if (isFocused) {
             val cols = block.rows.firstOrNull()?.size ?: 0
-            CouiGlassButtonGroup(
-                height = CouiRowHeights.Medium,
+            UiUiButtonGroup(
+                height = UiUiMetrics.RowMedium,
                 horizontalPadding = 4.dp,
                 contentDescription = "Table Tools",
             ) {
                 TableGroupItem("+ Row", onClick = onAddRow)
                 TableGroupItem("− Row", enabled = block.rows.size > 1, onClick = onRemoveRow)
-                CouiGlassButtonGroupSeparator(height = 16.dp)
+                UiUiButtonGroupSeparator(height = 16.dp)
                 TableGroupItem("+ Col", enabled = cols < 5, onClick = onAddColumn)
                 TableGroupItem("− Col", enabled = cols > 1, onClick = onRemoveColumn)
-                CouiGlassButtonGroupSeparator(height = 16.dp)
+                UiUiButtonGroupSeparator(height = 16.dp)
                 TableGroupItem("Text", onClick = onConvertToText)
-                CouiGlassButtonGroupSeparator(height = 16.dp)
-                CouiGlassButtonGroupItem(
+                UiUiButtonGroupSeparator(height = 16.dp)
+                UiUiButtonGroupItem(
                     onClick = onDeleteTable,
                     modifier = Modifier.height(34.dp),
                 ) {
@@ -404,9 +404,9 @@ private fun TableGroupItem(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    CouiGlassButtonGroupItem(
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    UiUiButtonGroupItem(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(34.dp),
@@ -429,8 +429,8 @@ fun InlineImageBlockView(
     onCaptionChange: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     val bitmap by produceState<ImageBitmap?>(initialValue = null, block.filePath) {
         value = NoteMediaStorage.loadDownsampledBitmap(block.filePath)
     }
@@ -441,7 +441,6 @@ fun InlineImageBlockView(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val photoBackdrop = rememberLayerBackdrop()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -455,16 +454,13 @@ fun InlineImageBlockView(
                     bitmap = loaded,
                     contentDescription = block.caption.ifBlank { "Attached Photo" },
                     contentScale = ContentScale.FillWidth,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .layerBackdrop(photoBackdrop),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
-                        .layerBackdrop(photoBackdrop),
+                        .height(140.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(
@@ -474,15 +470,16 @@ fun InlineImageBlockView(
                 }
             }
 
-            CouiGlassPillButton(
-                onClick = onDelete,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .size(CouiRowHeights.Small),
-                shape = CircleShape,
-                containerColor = Color.Black.copy(alpha = 0.55f),
-                backdrop = photoBackdrop,
+                    .size(UiUiMetrics.RowSmall)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
             ) {
                 Image(
                     imageVector = NotesIcons.Close,
@@ -522,15 +519,11 @@ fun InlineSketchBlockView(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    val shape = CouiShapes.Control
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    val shape = UiUiShapes.Control
 
-    val sketchBg = if (colors.isDark) Color(0xFF141518) else Color(0xFFFFFFFF)
-    val sketchCardBackdrop = rememberLayerBackdrop {
-        drawRect(sketchBg)
-        drawContent()
-    }
+    val sketchBg = if (colors.isDark) Color(0xFF161618) else Color(0xFFFCFBF8)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -544,7 +537,6 @@ fun InlineSketchBlockView(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(sketchCardBackdrop)
                 .background(sketchBg),
         ) {
             drawSketchStrokes(block.strokes)
@@ -554,7 +546,7 @@ fun InlineSketchBlockView(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(10.dp)
-                .clip(CouiShapes.Pill)
+                .clip(UiUiShapes.Pill)
                 .background(
                     if (colors.isDark) Color.White.copy(alpha = 0.14f)
                     else Color.Black.copy(alpha = 0.08f),
@@ -562,7 +554,7 @@ fun InlineSketchBlockView(
                 .border(
                     width = 0.5.dp,
                     color = colors.separator.copy(alpha = 0.45f),
-                    shape = CouiShapes.Pill,
+                    shape = UiUiShapes.Pill,
                 ),
         ) {
             BasicText(
@@ -575,14 +567,14 @@ fun InlineSketchBlockView(
             )
         }
 
-        CouiGlassPillButton(
+        UiUiButton(
             onClick = onDelete,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(10.dp)
-                .size(CouiRowHeights.Small),
+                .size(UiUiMetrics.RowSmall),
             shape = CircleShape,
-            backdrop = sketchCardBackdrop,
+            backdrop = null,
         ) {
             Image(
                 imageVector = NotesIcons.Close,
@@ -610,8 +602,8 @@ fun NoteSketchOverlay(
     onDismiss: () -> Unit,
     onSave: (List<SketchStroke>) -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
 
     val strokes = remember(initialStrokes) { mutableStateListOf<SketchStroke>().apply { addAll(initialStrokes) } }
     val undoStack = remember { mutableStateListOf<List<SketchStroke>>() }
@@ -634,12 +626,12 @@ fun NoteSketchOverlay(
 
     val palette = remember(colors.isDark) {
         listOf(
-            if (colors.isDark) 0xFFFFFFFFL else 0xFF18191DL,
-            0xFF0080FFL,
-            0xFFFF7700L,
-            0xFFEB3B2FL,
-            0xFF00BD13L,
-            0xFFA723FFL,
+            if (colors.isDark) 0xFFFFFFFFL else 0xFF1C1C1EL,
+            0xFFD6A015L,
+            0xFF3478F6L,
+            0xFFFF3B30L,
+            0xFF34C759L,
+            0xFFAF52DEL,
         )
     }
     var selectedColorArgb by remember { mutableStateOf(palette.first()) }
@@ -653,14 +645,14 @@ fun NoteSketchOverlay(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val overlayBg = if (colors.isDark) Color(0xFF0B0C0E) else Color(0xFFF7F8FA)
+    val overlayBg = if (colors.isDark) Color(0xFF121214) else Color(0xFFFCFBF8)
     val sketchBackdrop = rememberLayerBackdrop {
         drawRect(overlayBg)
         drawContent()
     }
 
     // No full-screen background here: the morphing canvas carries overlayBg so it does not cover the button morph.
-    CompositionLocalProvider(LocalLiquidBackdrop provides sketchBackdrop) {
+    CompositionLocalProvider(LocalUiUiBackdrop provides sketchBackdrop) {
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -778,10 +770,10 @@ fun NoteSketchOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = onDismiss,
-                    modifier = Modifier.height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Cancel",
@@ -791,79 +783,85 @@ fun NoteSketchOverlay(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val canUndo = undoStack.isNotEmpty()
                     val canRedo = redoStack.isNotEmpty()
-                    CouiGlassPillButton(
-                        onClick = {
-                            if (canUndo) {
-                                redoStack.add(strokes.toList())
-                                val prev = undoStack.removeAt(undoStack.lastIndex)
-                                strokes.clear()
-                                strokes.addAll(prev)
-                            }
-                        },
-                        enabled = canUndo,
-                        modifier = Modifier.size(CouiRowHeights.Medium),
-                        shape = CircleShape,
+                    UiUiButtonGroup(
+                        height = UiUiMetrics.RowMedium,
+                        contentDescription = "Sketch History Actions",
                     ) {
-                        Image(
-                            imageVector = NotesIcons.Undo,
-                            contentDescription = "Undo Stroke",
-                            colorFilter = ColorFilter.tint(
-                                if (canUndo) colors.primary else colors.labelPrimary,
-                            ),
-                            modifier = Modifier.size(19.dp),
-                        )
+                        UiUiButtonGroupItem(
+                            onClick = {
+                                if (canUndo) {
+                                    redoStack.add(strokes.toList())
+                                    val prev = undoStack.removeAt(undoStack.lastIndex)
+                                    strokes.clear()
+                                    strokes.addAll(prev)
+                                }
+                            },
+                            enabled = canUndo,
+                            modifier = Modifier.size(width = 38.dp, height = 34.dp),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Undo,
+                                contentDescription = "Undo Stroke",
+                                colorFilter = ColorFilter.tint(
+                                    if (canUndo) colors.primary else colors.labelPrimary,
+                                ),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                        UiUiButtonGroupItem(
+                            onClick = {
+                                if (canRedo) {
+                                    undoStack.add(strokes.toList())
+                                    val next = redoStack.removeAt(redoStack.lastIndex)
+                                    strokes.clear()
+                                    strokes.addAll(next)
+                                }
+                            },
+                            enabled = canRedo,
+                            modifier = Modifier.size(width = 38.dp, height = 34.dp),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Redo,
+                                contentDescription = "Redo Stroke",
+                                colorFilter = ColorFilter.tint(
+                                    if (canRedo) colors.primary else colors.labelPrimary,
+                                ),
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
+                        UiUiButtonGroupSeparator(height = 18.dp)
+                        UiUiButtonGroupItem(
+                            onClick = {
+                                if (strokes.isNotEmpty()) {
+                                    pushSketchSnapshot()
+                                    strokes.clear()
+                                }
+                            },
+                            enabled = strokes.isNotEmpty(),
+                            modifier = Modifier.size(width = 38.dp, height = 34.dp),
+                            shape = CircleShape,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.Trash,
+                                contentDescription = "Clear Sketch",
+                                colorFilter = ColorFilter.tint(
+                                    if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelPrimary,
+                                ),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
-                    CouiGlassPillButton(
-                        onClick = {
-                            if (canRedo) {
-                                undoStack.add(strokes.toList())
-                                val next = redoStack.removeAt(redoStack.lastIndex)
-                                strokes.clear()
-                                strokes.addAll(next)
-                            }
-                        },
-                        enabled = canRedo,
-                        modifier = Modifier.size(CouiRowHeights.Medium),
-                        shape = CircleShape,
-                    ) {
-                        Image(
-                            imageVector = NotesIcons.Redo,
-                            contentDescription = "Redo Stroke",
-                            colorFilter = ColorFilter.tint(
-                                if (canRedo) colors.primary else colors.labelPrimary,
-                            ),
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                    CouiGlassPillButton(
-                        onClick = {
-                            if (strokes.isNotEmpty()) {
-                                pushSketchSnapshot()
-                                strokes.clear()
-                            }
-                        },
-                        enabled = strokes.isNotEmpty(),
-                        modifier = Modifier.size(CouiRowHeights.Medium),
-                        shape = CircleShape,
-                    ) {
-                        Image(
-                            imageVector = NotesIcons.Trash,
-                            contentDescription = "Clear Sketch",
-                            colorFilter = ColorFilter.tint(
-                                if (strokes.isNotEmpty()) colors.destructiveRed else colors.labelPrimary,
-                            ),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = { onSave(strokes.toList()) },
-                        modifier = Modifier.height(CouiRowHeights.Medium),
-                        shape = CouiShapes.Pill,
+                        modifier = Modifier.height(UiUiMetrics.RowMedium),
+                        shape = UiUiShapes.Pill,
                     ) {
                         BasicText(
                             text = "Done",
@@ -877,13 +875,13 @@ fun NoteSketchOverlay(
                 }
             }
 
-            CouiPlainPanel(
+            UiUiPlainPanel(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .then(chromeModifier)
                     .padding(bottom = navBottom + 14.dp, start = 16.dp, end = 16.dp)
                     .fillMaxWidth(),
-                shape = CouiShapes.Sheet,
+                shape = UiUiShapes.Sheet,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -896,14 +894,14 @@ fun NoteSketchOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        CouiSegmentedTabs(
+                        UiUiSegmentedControl(
                             items = tools,
                             selectedIndex = tools.indexOf(selectedTool),
                             onSelect = { selectedTool = tools[it] },
                             labelOf = { it.label },
                             modifier = Modifier.weight(1f),
                         )
-                        CouiGlassPillButton(
+                        UiUiButton(
                             onClick = {
                                 if (zoomScale > 1.05f) {
                                     zoomScale = 1f
@@ -913,8 +911,13 @@ fun NoteSketchOverlay(
                                     snapLines = !snapLines
                                 }
                             },
-                            modifier = Modifier.height(CouiRowHeights.Medium),
-                            shape = CouiShapes.Pill,
+                            containerColor = if (snapLines || zoomScale > 1.05f) {
+                                colors.primary.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.height(UiUiMetrics.RowMedium),
+                            shape = UiUiShapes.Pill,
                         ) {
                             BasicText(
                                 text = if (zoomScale > 1.05f) "${"%.1f".format(zoomScale)}×" else "Snap",
@@ -922,13 +925,13 @@ fun NoteSketchOverlay(
                                     color = if (snapLines || zoomScale > 1.05f) colors.primary else colors.labelSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                modifier = Modifier.padding(horizontal = 12.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp),
                             )
                         }
                     }
 
                     if (selectedTool != SketchTool.ERASER) {
-                        CouiRangeSlider(
+                        UiUiSlider(
                             value = activeStrokeWidth,
                             onValueChange = { updated ->
                                 if (selectedTool == SketchTool.HIGHLIGHTER) {
@@ -1008,13 +1011,13 @@ fun NoteSketchOverlay(
                         }
                     }
 
-                    val reducedMotion = AppTheme.reducedMotion
+                    val reducedMotion = UiUiTheme.reducedMotion
                     AnimatedVisibility(
                         visible = showColorPicker && selectedTool != SketchTool.ERASER,
-                        enter = fadeIn(AppMotion.fastFade(reducedMotion)) +
-                            expandVertically(AppMotion.standardSpring(reducedMotion)),
-                        exit = fadeOut(AppMotion.fastExit(reducedMotion)) +
-                            shrinkVertically(AppMotion.fastExit(reducedMotion)),
+                        enter = fadeIn(UiUiMotion.fastFade(reducedMotion)) +
+                            expandVertically(UiUiMotion.smooth(reducedMotion)),
+                        exit = fadeOut(UiUiMotion.fastExit(reducedMotion)) +
+                            shrinkVertically(UiUiMotion.fastExit(reducedMotion)),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1211,15 +1214,15 @@ fun ScanPreviewDialog(
     onCancel: () -> Unit,
     onSave: (mode: ScanEnhanceMode, rotationDeg: Int) -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     var mode by remember(scanUri) { mutableStateOf(ScanEnhanceMode.DOCUMENT) }
     var rotationDeg by remember(scanUri) { mutableStateOf(0) }
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, scanUri, mode, rotationDeg) {
         value = NoteMediaStorage.renderScanPreviewBitmap(context, scanUri, mode, rotationDeg)
     }
 
-    CouiDialogContainer(
+    UiUiDialogContainer(
         horizontalPadding = 16.dp,
         scrimMaxAlpha = 0.60f,
         onDismiss = onCancel,
@@ -1240,10 +1243,10 @@ fun ScanPreviewDialog(
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = { rotationDeg = (rotationDeg + 90) % 360 },
-                    modifier = Modifier.height(CouiRowHeights.Small),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(44.dp),
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Rotate 90°",
@@ -1251,7 +1254,7 @@ fun ScanPreviewDialog(
                             color = colors.primary,
                             fontWeight = FontWeight.SemiBold,
                         ),
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp),
                     )
                 }
             }
@@ -1280,7 +1283,7 @@ fun ScanPreviewDialog(
                 }
             }
 
-            CouiSegmentedTabs(
+            UiUiSegmentedControl(
                 items = ScanEnhanceMode.entries,
                 selectedIndex = ScanEnhanceMode.entries.indexOf(mode),
                 onSelect = { idx -> mode = ScanEnhanceMode.entries[idx] },
@@ -1291,32 +1294,32 @@ fun ScanPreviewDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = dismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                        .height(44.dp),
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Retake / Discard",
                         style = typography.callout.copy(color = colors.labelSecondary),
                     )
                 }
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = {
                         onSave(mode, rotationDeg)
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
-                    containerColor = colors.primary.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
+                        .height(44.dp),
+                    shape = UiUiShapes.Pill,
+                    containerColor = colors.primary,
                 ) {
                     BasicText(
                         text = "Insert Scan",
                         style = typography.callout.copy(
-                            color = if (colors.isDark) Color.White else Color.Black,
+                            color = colors.onPrimary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
@@ -1332,8 +1335,8 @@ fun InlineAudioBlockView(
     onUpdateTranscript: (String) -> Unit = {},
     onDelete: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     var isPlaying by remember(block.filePath) { mutableStateOf(false) }
     var progress by remember(block.filePath) { mutableFloatStateOf(0f) }
     var positionMs by remember(block.filePath) { mutableLongStateOf(0L) }
@@ -1361,11 +1364,11 @@ fun InlineAudioBlockView(
         }
     }
 
-    CouiPlainPanel(
+    UiUiPlainPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        shape = CouiShapes.Card,
+        shape = UiUiShapes.Card,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1375,7 +1378,7 @@ fun InlineAudioBlockView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CouiGlassPillButton(
+            UiUiButton(
                 onClick = {
                     val current = player
                     if (isPlaying && current != null) {
@@ -1386,7 +1389,7 @@ fun InlineAudioBlockView(
                         isPlaying = true
                     } else {
                         val file = File(block.filePath)
-                        if (!file.exists()) return@CouiGlassPillButton
+                        if (!file.exists()) return@UiUiButton
                         val created = runCatching {
                             MediaPlayer().apply {
                                 setDataSource(file.absolutePath)
@@ -1469,7 +1472,7 @@ fun InlineAudioBlockView(
                 }
             }
 
-            CouiGlassPillButton(
+            UiUiButton(
                 onClick = {
                     runCatching {
                         player?.stop()
@@ -1534,11 +1537,11 @@ fun AudioRecordBar(
     onStopAndSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    CouiPlainPanel(
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    UiUiPlainPanel(
         modifier = modifier.fillMaxWidth(),
-        shape = CouiShapes.Card,
+        shape = UiUiShapes.Card,
     ) {
         Column(
             modifier = Modifier
@@ -1590,10 +1593,10 @@ fun AudioRecordBar(
                     }
                 }
             }
-            CouiGlassPillButton(
+            UiUiButton(
                 onClick = onCancel,
                 modifier = Modifier.height(34.dp),
-                shape = CouiShapes.Pill,
+                shape = UiUiShapes.Pill,
             ) {
                 BasicText(
                     text = "Cancel",
@@ -1601,10 +1604,10 @@ fun AudioRecordBar(
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
-            CouiGlassPillButton(
+            UiUiButton(
                 onClick = onStopAndSave,
                 modifier = Modifier.height(34.dp),
-                shape = CouiShapes.Pill,
+                shape = UiUiShapes.Pill,
                 containerColor = colors.primary,
             ) {
                 BasicText(

@@ -144,7 +144,7 @@ object NoteExporter {
         }
 
         val quoteBarPaint = Paint().apply {
-            color = Color.rgb(0, 128, 255)
+            color = Color.rgb(212, 162, 10)
             strokeWidth = 3f
         }
         val boxStrokePaint = Paint().apply {

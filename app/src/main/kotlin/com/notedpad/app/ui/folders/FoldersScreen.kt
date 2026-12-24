@@ -1,7 +1,7 @@
 package com.notedpad.app.ui.folders
 
 import androidx.compose.animation.core.animateFloatAsState
-import com.notedpad.app.ui.components.CouiSelectionCircle
+import com.notedpad.app.ui.components.UiUiSelectionCircle
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.selection.toggleable
@@ -13,13 +13,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.notedpad.app.ui.components.CouiConfirmDialog
-import com.notedpad.app.ui.components.CouiContextMenu
-import com.notedpad.app.ui.components.CouiDropdownMode
-import com.notedpad.app.ui.components.CouiMenuRow
-import com.notedpad.app.ui.components.CouiToastKind
+import com.notedpad.app.ui.components.UiUiConfirmDialog
+import com.notedpad.app.ui.components.UiUiContextMenu
+import com.notedpad.app.ui.components.UiUiDropdownMode
+import com.notedpad.app.ui.components.UiUiMenuRow
+import com.notedpad.app.ui.components.UiUiToastKind
 import com.notedpad.app.ui.components.LocalAppToastController
-import com.notedpad.app.ui.components.rememberCouiToastController
+import com.notedpad.app.ui.components.rememberUiUiToastController
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -60,7 +60,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import android.os.Build
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -88,7 +87,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.notedpad.app.data.local.AccentPreset
 import com.notedpad.app.data.local.AppSettings
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
@@ -100,32 +98,32 @@ import com.notedpad.app.data.model.TagWithCount
 import com.notedpad.app.data.repository.AttachmentEntry
 import com.notedpad.app.data.repository.AttachmentKind
 import com.notedpad.app.ui.components.DateFormatting
-import com.notedpad.app.ui.components.CouiCountBadge
-import com.notedpad.app.ui.components.CouiDialogContainer
-import com.notedpad.app.ui.components.CouiCard
-import com.notedpad.app.ui.components.CouiHairlineDivider
-import com.notedpad.app.ui.components.CouiSwitch
-import com.notedpad.app.ui.theme.AppMotion
-import com.notedpad.app.ui.components.CouiGlassPillButton
-import com.notedpad.app.ui.theme.CouiRowHeights
-import com.notedpad.app.ui.components.CouiSearchBottomBar
-import com.notedpad.app.ui.components.CouiSearchPillContent
+import com.notedpad.app.ui.components.UiUiCountBadge
+import com.notedpad.app.ui.components.UiUiDialogContainer
+import com.notedpad.app.ui.components.UiUiGroupedCard
+import com.notedpad.app.ui.components.UiUiHairlineDivider
+import com.notedpad.app.ui.components.UiUiSwitch
+import com.notedpad.app.ui.theme.UiUiMotion
+import com.notedpad.app.ui.components.UiUiButton
+import com.notedpad.app.ui.theme.UiUiMetrics
+import com.notedpad.app.ui.components.UiUiSearchBottomBar
+import com.notedpad.app.ui.components.UiUiSearchPillContent
 import com.notedpad.app.ui.components.buildSearchLayerOptions
-import com.notedpad.app.ui.components.CouiSegmentedTabs
-import com.notedpad.app.ui.components.CouiSelectDropdown
-import com.notedpad.app.ui.components.CouiSelectOption
-import com.notedpad.app.ui.theme.CouiShapes
+import com.notedpad.app.ui.components.UiUiSegmentedControl
+import com.notedpad.app.ui.components.UiUiSelectDropdown
+import com.notedpad.app.ui.components.UiUiSelectOption
+import com.notedpad.app.ui.theme.UiUiShapes
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.notedpad.app.ui.components.CouiTextInput
-import com.notedpad.app.ui.components.CouiTextInputDialog
-import com.notedpad.app.ui.components.LocalLiquidBackdrop
+import com.notedpad.app.ui.components.UiUiTextField
+import com.notedpad.app.ui.components.UiUiTextInputDialog
+import com.notedpad.app.ui.components.LocalUiUiBackdrop
 import com.notedpad.app.ui.components.appSharedBounds
-import com.notedpad.app.ui.components.liquidAmbientCanvas
-import com.notedpad.app.ui.components.couiTopAppBarGlow
+import com.notedpad.app.ui.components.uiUiAmbientCanvas
+import com.notedpad.app.ui.components.uiUiScrollEdgeEffect
 import com.notedpad.app.ui.editor.NoteAudioStorage
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.UiUiTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -136,8 +134,8 @@ fun FoldersScreen(
     onOpenTag: (tag: String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
 
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -159,11 +157,11 @@ fun FoldersScreen(
     }
     val folderBounds = remember { HashMap<String, Rect>() }
     var pendingDeleteCount by remember { mutableStateOf(0) }
-    val toastController = LocalAppToastController.current ?: rememberCouiToastController()
+    val toastController = LocalAppToastController.current ?: rememberUiUiToastController()
 
     val statusPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val reducedMotion = AppTheme.reducedMotion
+    val reducedMotion = UiUiTheme.reducedMotion
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val dismissSearch = {
@@ -192,35 +190,35 @@ fun FoldersScreen(
         drawRect(screenBg)
         drawContent()
     }
+    val searchListState = rememberLazyListState()
 
-    CompositionLocalProvider(LocalLiquidBackdrop provides screenBackdrop) {
+    CompositionLocalProvider(LocalUiUiBackdrop provides screenBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(screenBg),
     ) {
-        CompositionLocalProvider(LocalLiquidBackdrop provides null) {
+        CompositionLocalProvider(LocalUiUiBackdrop provides null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(screenBackdrop)
-                .liquidAmbientCanvas(
-                    baseColor = screenBg,
-                    accentColor = colors.primary,
-                    isDark = colors.isDark,
+                .uiUiAmbientCanvas(
+                    colors = colors,
+                    accentGlow = true,
                 ),
         ) {
             AnimatedContent(
                 targetState = state.isSearchActive,
                 transitionSpec = {
-                    val enterFade = AppMotion.fastFade(reducedMotion)
-                    val exitFade = AppMotion.fastExit<Float>(reducedMotion)
+                    val enterFade = UiUiMotion.fastFade(reducedMotion)
+                    val exitFade = UiUiMotion.fastExit<Float>(reducedMotion)
                     fadeIn(enterFade) togetherWith fadeOut(exitFade)
                 },
                 label = "FoldersSearchCrossfade",
             ) { searchActive ->
                 LazyColumn(
-                    state = if (searchActive) rememberLazyListState() else listState,
+                    state = if (searchActive) searchListState else listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
@@ -262,7 +260,7 @@ fun FoldersScreen(
                                 )
                             }
                             item(key = "recent_notes_card") {
-                                CouiCard(
+                                UiUiGroupedCard(
                                     modifier = Modifier
                                         .animateItem()
                                         .padding(bottom = 18.dp),
@@ -300,7 +298,7 @@ fun FoldersScreen(
                                             )
                                         }
                                         if (idx < state.recentNotes.lastIndex) {
-                                            CouiHairlineDivider(startInset = 16.dp)
+                                            UiUiHairlineDivider(startInset = 16.dp)
                                         }
                                     }
                                 }
@@ -319,11 +317,8 @@ fun FoldersScreen(
                         }
 
                         item(key = "primary_folders_card") {
-                            // Sub-folders expanding/collapsing resize the card smoothly.
-                            CouiCard(
-                                modifier = Modifier
-                                    .animateItem()
-                                    .animateContentSize(AppMotion.standardSpring(reducedMotion)),
+                            UiUiGroupedCard(
+                                modifier = Modifier.animateItem(),
                             ) {
                                 val rows = state.folderTreeRows.ifEmpty {
                                     state.primaryFolders.map { FolderTreeRow(it, 0, false, true) }
@@ -356,7 +351,7 @@ fun FoldersScreen(
                                         onMoveDown = { viewModel.moveFolderOrder(row.item.folder.id, 1) },
                                     )
                                     if (index < rows.lastIndex) {
-                                        CouiHairlineDivider(startInset = (52 + row.depth * 20).dp)
+                                        UiUiHairlineDivider(startInset = (52 + row.depth * 20).dp)
                                     }
                                 }
                             }
@@ -367,7 +362,7 @@ fun FoldersScreen(
                                 Spacer(modifier = Modifier.height(16.dp))
                             }
                             item(key = "attachments_card") {
-                                CouiCard(modifier = Modifier.animateItem()) {
+                                UiUiGroupedCard(modifier = Modifier.animateItem()) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -387,7 +382,7 @@ fun FoldersScreen(
                                             style = typography.body.copy(color = colors.labelPrimary),
                                             modifier = Modifier.weight(1f),
                                         )
-                                        CouiCountBadge(value = state.attachmentsCount) { count ->
+                                        UiUiCountBadge(value = state.attachmentsCount) { count ->
                                             BasicText(
                                                 text = count.toString(),
                                                 style = typography.subheadline.copy(
@@ -413,7 +408,7 @@ fun FoldersScreen(
                                 Spacer(modifier = Modifier.height(22.dp))
                             }
                             item(key = "deleted_card") {
-                                CouiCard(modifier = Modifier.animateItem()) {
+                                UiUiGroupedCard(modifier = Modifier.animateItem()) {
                                     FolderRow(
                                         item = deleted,
                                         isEditing = false,
@@ -439,10 +434,8 @@ fun FoldersScreen(
                                 )
                             }
                             item(key = "tags_browser_card") {
-                                CouiCard(
-                                    modifier = Modifier
-                                        .animateItem()
-                                        .animateContentSize(AppMotion.standardSpring(reducedMotion)),
+                                UiUiGroupedCard(
+                                    modifier = Modifier.animateItem(),
                                 ) {
                                     FlowRow(
                                         modifier = Modifier
@@ -488,10 +481,8 @@ fun FoldersScreen(
                             }
                         } else {
                             item(key = "search_results_card") {
-                                CouiCard(
-                                    modifier = Modifier
-                                        .animateItem()
-                                        .animateContentSize(AppMotion.standardSpring(reducedMotion)),
+                                UiUiGroupedCard(
+                                    modifier = Modifier.animateItem(),
                                 ) {
                                     shownSearchResults.forEachIndexed { idx, note ->
                                         SearchResultRow(
@@ -501,7 +492,7 @@ fun FoldersScreen(
                                             onClick = { onOpenNote(note.id) },
                                         )
                                         if (idx < shownSearchResults.lastIndex) {
-                                            CouiHairlineDivider(startInset = 16.dp)
+                                            UiUiHairlineDivider(startInset = 16.dp)
                                         }
                                     }
                                 }
@@ -518,36 +509,34 @@ fun FoldersScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(statusPadding + 52.dp)
-                .couiTopAppBarGlow(
-                    edgeColor = screenBg,
-                    fromBottom = false,
-                    blurDp = 8.dp,
+                .uiUiScrollEdgeEffect(
+                    topHeight = statusPadding + 52.dp,
+                    blurRadius = 12.dp,
                 ),
         )
 
-        val navSpring = AppMotion.standardSpring<Float>(reducedMotion)
+        val navSpring = UiUiMotion.smooth<Float>(reducedMotion)
         val navFade = tween<Float>(durationMillis = if (reducedMotion) 90 else 180)
-        val slideSpring = AppMotion.standardSpring<androidx.compose.ui.unit.IntOffset>(reducedMotion)
-        Row(
+        val slideSpring = UiUiMotion.smooth<androidx.compose.ui.unit.IntOffset>(reducedMotion)
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(top = statusPadding + 8.dp, start = 16.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             AnimatedVisibility(
                 visible = !state.isSearchActive,
                 enter = if (reducedMotion) fadeIn(navFade) else scaleIn(navSpring, initialScale = 0.88f) + fadeIn(navFade),
                 exit = if (reducedMotion) fadeOut(navFade) else scaleOut(navSpring, targetScale = 0.88f) + fadeOut(navFade),
+                modifier = Modifier.align(Alignment.CenterStart),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = { showCreateFolderDialog = true },
-                        modifier = Modifier.size(CouiRowHeights.Medium),
+                        modifier = Modifier.size(UiUiMetrics.RowMedium),
                         shape = CircleShape,
                     ) {
                         Image(
@@ -557,9 +546,9 @@ fun FoldersScreen(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = { showSettingsDialog = true },
-                        modifier = Modifier.size(CouiRowHeights.Medium),
+                        modifier = Modifier.size(UiUiMetrics.RowMedium),
                         shape = CircleShape,
                     ) {
                         Image(
@@ -588,11 +577,14 @@ fun FoldersScreen(
                         slideOutVertically(slideSpring) { -it / 3 } +
                         fadeOut(navFade)
                 },
+                modifier = Modifier.align(Alignment.Center),
             ) {
                 BasicText(
                     text = "Folders",
                     style = typography.headline.copy(color = colors.labelPrimary),
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 104.dp),
                 )
             }
 
@@ -600,26 +592,27 @@ fun FoldersScreen(
                 visible = !state.isSearchActive,
                 enter = if (reducedMotion) fadeIn(navFade) else scaleIn(navSpring, initialScale = 0.88f) + fadeIn(navFade),
                 exit = if (reducedMotion) fadeOut(navFade) else scaleOut(navSpring, targetScale = 0.88f) + fadeOut(navFade),
+                modifier = Modifier.align(Alignment.CenterEnd),
             ) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = {
                         if (state.isSelecting) viewModel.setSelectionMode(false) else viewModel.toggleEditMode()
                     },
                     modifier = Modifier
                         .defaultMinSize(minWidth = 72.dp)
-                        .height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                        .height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                 ) {
                     AnimatedContent(
                         targetState = state.isEditing || state.isSelecting,
                         transitionSpec = {
                             if (reducedMotion) {
-                                fadeIn(AppMotion.fastFade(true)) togetherWith fadeOut(AppMotion.fastExit(true))
+                                fadeIn(UiUiMotion.fastFade(true)) togetherWith fadeOut(UiUiMotion.fastExit(true))
                             } else {
-                                (fadeIn(tween(160, easing = AppMotion.COUIMoveEase)) +
-                                    scaleIn(tween(180, easing = AppMotion.COUIMoveEase), initialScale = 0.94f)) togetherWith
-                                    (fadeOut(tween(120, easing = AppMotion.COUIMoveEase)) +
-                                        scaleOut(tween(120, easing = AppMotion.COUIMoveEase), targetScale = 0.94f))
+                                (fadeIn(tween(160, easing = UiUiMotion.EaseOut)) +
+                                    scaleIn(tween(180, easing = UiUiMotion.EaseOut), initialScale = 0.94f)) togetherWith
+                                    (fadeOut(tween(120, easing = UiUiMotion.EaseOut)) +
+                                        scaleOut(tween(120, easing = UiUiMotion.EaseOut), targetScale = 0.94f))
                             }
                         },
                         contentAlignment = Alignment.Center,
@@ -642,10 +635,10 @@ fun FoldersScreen(
             buildSearchLayerOptions(state.searchFilter, viewModel::setSearchFilter)
         }
 
-        val barReducedMotion = AppTheme.reducedMotion
+        val barReducedMotion = UiUiTheme.reducedMotion
         AnimatedContent(
             targetState = state.isSelecting,
-            transitionSpec = { AppMotion.barSwap(barReducedMotion) },
+            transitionSpec = { UiUiMotion.barSwap(barReducedMotion) },
             modifier = Modifier.align(Alignment.BottomCenter),
             contentAlignment = Alignment.BottomCenter,
             label = "FoldersBottomBar",
@@ -667,11 +660,11 @@ fun FoldersScreen(
                         modifier = Modifier.padding(start = 6.dp),
                     )
                 }
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = { pendingDeleteCount = count },
                     enabled = count > 0,
-                    modifier = Modifier.height(CouiRowHeights.Large),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(UiUiMetrics.RowLarge),
+                    shape = UiUiShapes.Pill,
                     containerColor = if (count > 0) {
                         colors.destructiveRed.copy(alpha = if (colors.isDark) 0.28f else 0.18f)
                     } else {
@@ -688,7 +681,7 @@ fun FoldersScreen(
                 }
             }
         } else {
-        CouiSearchBottomBar(
+        UiUiSearchBottomBar(
             isSearchActive = state.isSearchActive,
             layers = searchLayers,
             onActionClick = {
@@ -697,9 +690,9 @@ fun FoldersScreen(
             },
             modifier = Modifier
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(bottom = 4.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             searchContent = {
-                CouiSearchPillContent(
+                UiUiSearchPillContent(
                     query = state.searchQuery,
                     isActive = state.isSearchActive,
                     onQueryChange = viewModel::updateSearchQuery,
@@ -712,7 +705,7 @@ fun FoldersScreen(
                 Image(
                     imageVector = NotesIcons.SquareAndPencil,
                     contentDescription = "New Note",
-                    colorFilter = ColorFilter.tint(colors.primary),
+                    colorFilter = ColorFilter.tint(colors.onPrimary),
                     modifier = Modifier.size(22.dp),
                 )
             },
@@ -723,14 +716,14 @@ fun FoldersScreen(
 
     contextMenuFolder?.let { target ->
         val anchor = folderBounds[target.id]
-        CouiContextMenu(
+        UiUiContextMenu(
             expanded = contextMenuFolderOpen,
             onDismissRequest = { contextMenuFolderOpen = false },
             anchorBounds = anchor,
-            mode = if (anchor != null) CouiDropdownMode.Anchored else CouiDropdownMode.Center,
+            mode = if (anchor != null) UiUiDropdownMode.Anchored else UiUiDropdownMode.Center,
             alignment = if (anchor != null) Alignment.TopStart else Alignment.Center,
         ) {
-            CouiMenuRow(
+            UiUiMenuRow(
                 staggerIndex = 0,
                 onClick = {
                     contextMenuFolderOpen = false
@@ -748,8 +741,8 @@ fun FoldersScreen(
                 BasicText(text = "Open", style = typography.callout.copy(color = colors.labelPrimary))
             }
             if (!target.isSystem) {
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     staggerIndex = 1,
                     onClick = {
                         contextMenuFolderOpen = false
@@ -767,8 +760,8 @@ fun FoldersScreen(
                 ) {
                     BasicText(text = "Select", style = typography.callout.copy(color = colors.labelPrimary))
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     staggerIndex = 2,
                     onClick = {
                         contextMenuFolderOpen = false
@@ -785,8 +778,8 @@ fun FoldersScreen(
                 ) {
                     BasicText(text = "Rename", style = typography.callout.copy(color = colors.labelPrimary))
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     staggerIndex = 3,
                     destructive = true,
                     onClick = {
@@ -812,7 +805,7 @@ fun FoldersScreen(
 
     if (pendingDeleteCount > 0) {
         val count = pendingDeleteCount
-        CouiConfirmDialog(
+        UiUiConfirmDialog(
             title = if (count == 1) "Delete folder?" else "Delete $count folders?",
             message = "Notes inside will move to Recently Deleted.",
             confirmLabel = "Delete",
@@ -827,7 +820,7 @@ fun FoldersScreen(
                 if (deleted > 0) {
                     toastController.show(
                         title = if (deleted == 1) "Folder deleted" else "$deleted folders deleted",
-                        kind = CouiToastKind.Delete,
+                        kind = UiUiToastKind.Delete,
                     )
                 }
             },
@@ -849,7 +842,7 @@ fun FoldersScreen(
     }
 
     renamingFolder?.let { target ->
-        CouiTextInputDialog(
+        UiUiTextInputDialog(
             title = "Rename Folder",
             initialValue = target.name,
             placeholder = "Folder Name",
@@ -881,7 +874,6 @@ fun FoldersScreen(
             onSelectPaperStyle = viewModel::setDefaultPaperStyle,
             onToggleAutoSortChecklist = viewModel::setAutoSortChecklist,
             onToggleGroupByDate = viewModel::setGroupByDate,
-            onSelectAccentPreset = viewModel::setAccentPreset,
             onClearPasscode = {
                 viewModel.clearPasscode()
                 toastController.show(title = "Passcode cleared")
@@ -897,12 +889,12 @@ private fun TagBrowserChip(
     item: TagWithCount,
     onClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     Row(
         modifier = Modifier
-            .clip(CouiShapes.Chip)
-            .background(colors.container8)
+            .clip(UiUiShapes.Chip)
+            .background(colors.tertiaryFill)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -942,8 +934,8 @@ private fun CreateFolderOrSmartDialog(
     onCreateFolder: (name: String, parentId: String?) -> Unit,
     onCreateSmartFolder: (name: String, rule: SmartFolderRule) -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     var modeTab by remember { mutableIntStateOf(0) } // 0 = Folder, 1 = Smart Folder
     var name by remember { mutableStateOf("") }
     var selectedParentId by remember { mutableStateOf<String?>(null) }
@@ -965,22 +957,17 @@ private fun CreateFolderOrSmartDialog(
     var shakeTrigger by remember { mutableIntStateOf(0) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
-    CouiDialogContainer(
+    UiUiDialogContainer(
         horizontalPadding = 16.dp,
         scrimMaxAlpha = 0.54f,
-        cardColor = colors.groupedCardElevated,
-        cardTintAlpha = if (colors.isDark) 0.88f else 0.94f,
-        cardBlurDp = 24.dp,
-        cardShape = CouiShapes.Dialog,
-        backdropBrightness = if (colors.isDark) -0.06f else 0.04f,
-        backdropContrast = 0.84f,
-        backdropSaturation = 1.25f,
+        cardTintAlpha = if (colors.isDark) 0.86f else 0.92f,
+        cardShape = UiUiShapes.Dialog,
         onDismiss = onDismiss,
     ) { dismiss ->
         Column(
             modifier = Modifier
                 .padding(18.dp)
-                .animateContentSize(AppMotion.standardSpring(AppTheme.reducedMotion)),
+                .animateContentSize(UiUiMotion.smooth(UiUiTheme.reducedMotion)),
         ) {
             BasicText(
                 text = if (modeTab == 0) "New Folder" else "New Smart Folder",
@@ -991,7 +978,7 @@ private fun CreateFolderOrSmartDialog(
                 ),
             )
             Spacer(modifier = Modifier.height(14.dp))
-            CouiSegmentedTabs(
+            UiUiSegmentedControl(
                 items = listOf("Folder", "Smart Folder"),
                 selectedIndex = modeTab,
                 onSelect = {
@@ -1003,7 +990,7 @@ private fun CreateFolderOrSmartDialog(
                 height = 36.dp,
             )
             Spacer(modifier = Modifier.height(14.dp))
-            CouiTextInput(
+            UiUiTextField(
                 value = name,
                 onValueChange = {
                     name = it
@@ -1021,10 +1008,10 @@ private fun CreateFolderOrSmartDialog(
             if (modeTab == 0) {
                 if (parentCandidates.isNotEmpty()) {
                     val parentOptions = remember(parentCandidates) {
-                        listOf(CouiSelectOption<String?>(value = null, label = "Top Level")) +
-                            parentCandidates.map { CouiSelectOption<String?>(value = it.id, label = it.name) }
+                        listOf(UiUiSelectOption<String?>(value = null, label = "Top Level")) +
+                            parentCandidates.map { UiUiSelectOption<String?>(value = it.id, label = it.name) }
                     }
-                    CouiSelectDropdown(
+                    UiUiSelectDropdown(
                         options = parentOptions,
                         selectedValue = selectedParentId,
                         onSelect = { selectedParentId = it },
@@ -1085,12 +1072,12 @@ private fun CreateFolderOrSmartDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = dismiss,
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),
-                    shape = CouiShapes.Pill,
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Cancel",
@@ -1101,7 +1088,7 @@ private fun CreateFolderOrSmartDialog(
                     )
                 }
                 // Stays tappable while incomplete so validation can explain why.
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = {
                         when {
                             name.isBlank() -> {
@@ -1123,7 +1110,7 @@ private fun CreateFolderOrSmartDialog(
                         .weight(1f)
                         .height(44.dp)
                         .graphicsLayer { alpha = if (canSave) 1f else 0.45f },
-                    shape = CouiShapes.Pill,
+                    shape = UiUiShapes.Pill,
                     containerColor = colors.primary.copy(alpha = 0.88f),
                 ) {
                     BasicText(
@@ -1141,10 +1128,10 @@ private fun CreateFolderOrSmartDialog(
 
 @Composable
 private fun SectionCaption(text: String) {
-    val colors = AppTheme.colors
+    val colors = UiUiTheme.colors
     BasicText(
         text = text,
-        style = AppTheme.typography.footnote.copy(
+        style = UiUiTheme.typography.footnote.copy(
             color = colors.labelSecondary,
             fontWeight = FontWeight.SemiBold,
         ),
@@ -1160,8 +1147,8 @@ private fun SmartRuleTile(
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val reducedMotion = AppTheme.reducedMotion
+    val colors = UiUiTheme.colors
+    val reducedMotion = UiUiTheme.reducedMotion
     val shape = RoundedCornerShape(12.dp)
     val bg by animateColorAsState(
         targetValue = if (checked) {
@@ -1171,12 +1158,12 @@ private fun SmartRuleTile(
         } else {
             Color.Black.copy(alpha = 0.05f)
         },
-        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        animationSpec = UiUiMotion.fastColorFade(reducedMotion),
         label = "SmartRuleTileBg",
     )
     val checkAlpha by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = AppMotion.fastFade(reducedMotion),
+        animationSpec = UiUiMotion.fastFade(reducedMotion),
         label = "SmartRuleTileCheck",
     )
     Row(
@@ -1202,7 +1189,7 @@ private fun SmartRuleTile(
         Spacer(modifier = Modifier.width(8.dp))
         BasicText(
             text = label,
-            style = AppTheme.typography.subheadline.copy(color = colors.labelPrimary),
+            style = UiUiTheme.typography.subheadline.copy(color = colors.labelPrimary),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -1237,11 +1224,11 @@ private fun FilterOptionChip(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     Box(
         modifier = Modifier
-            .clip(CouiShapes.Control)
+            .clip(UiUiShapes.Control)
             .background(
                 if (selected) colors.primary.copy(alpha = if (colors.isDark) 0.24f else 0.20f)
                 else if (colors.isDark) Color.White.copy(alpha = 0.08f)
@@ -1250,7 +1237,7 @@ private fun FilterOptionChip(
             .border(
                 width = if (selected) 1.dp else 0.dp,
                 color = if (selected) colors.primary.copy(alpha = 0.55f) else Color.Transparent,
-                shape = CouiShapes.Control,
+                shape = UiUiShapes.Control,
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 7.dp),
@@ -1284,19 +1271,19 @@ private fun FolderRow(
     onMoveUp: () -> Unit = {},
     onMoveDown: () -> Unit = {},
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     // System folders (All Notes, Notes, Recently Deleted) cannot be selected.
     val selectable = isSelecting && !item.folder.isSystem
-    val reducedMotion = AppTheme.reducedMotion
+    val reducedMotion = UiUiTheme.reducedMotion
     val rowAlpha by animateFloatAsState(
         targetValue = if (isSelecting && !selectable) 0.45f else 1f,
-        animationSpec = AppMotion.fastFade(reducedMotion),
+        animationSpec = UiUiMotion.fastFade(reducedMotion),
         label = "FolderRowDim",
     )
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 90f else 0f,
-        animationSpec = AppMotion.standardSpring(reducedMotion),
+        animationSpec = UiUiMotion.smooth(reducedMotion),
         label = "FolderExpandChevron",
     )
     val icon = when {
@@ -1332,18 +1319,18 @@ private fun FolderRow(
         // Leading slots grow in from the edge and push the folder icon aside.
         AnimatedVisibility(
             visible = isSelecting,
-            enter = AppMotion.slotEnter(reducedMotion),
-            exit = AppMotion.slotExit(reducedMotion),
+            enter = UiUiMotion.slotEnter(reducedMotion),
+            exit = UiUiMotion.slotExit(reducedMotion),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CouiSelectionCircle(selected = isSelected)
+                UiUiSelectionCircle(selected = isSelected)
                 Spacer(modifier = Modifier.width(12.dp))
             }
         }
         AnimatedVisibility(
             visible = isEditing && !isSelecting && !item.folder.isSystem,
-            enter = AppMotion.slotEnter(reducedMotion),
-            exit = AppMotion.slotExit(reducedMotion),
+            enter = UiUiMotion.slotEnter(reducedMotion),
+            exit = UiUiMotion.slotExit(reducedMotion),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -1399,12 +1386,12 @@ private fun FolderRow(
                 targetState = trailingMode,
                 transitionSpec = {
                     if (reducedMotion) {
-                        fadeIn(AppMotion.fastFade(true)) togetherWith fadeOut(AppMotion.fastExit(true))
+                        fadeIn(UiUiMotion.fastFade(true)) togetherWith fadeOut(UiUiMotion.fastExit(true))
                     } else {
-                        (fadeIn(tween(180, easing = AppMotion.COUIMoveEase)) +
-                            scaleIn(tween(200, easing = AppMotion.COUIMoveEase), initialScale = 0.92f)) togetherWith
-                            (fadeOut(tween(140, easing = AppMotion.COUIMoveEase)) +
-                                scaleOut(tween(140, easing = AppMotion.COUIMoveEase), targetScale = 0.92f))
+                        (fadeIn(tween(180, easing = UiUiMotion.EaseOut)) +
+                            scaleIn(tween(200, easing = UiUiMotion.EaseOut), initialScale = 0.92f)) togetherWith
+                            (fadeOut(tween(140, easing = UiUiMotion.EaseOut)) +
+                                scaleOut(tween(140, easing = UiUiMotion.EaseOut), targetScale = 0.92f))
                     }
                 },
                 contentAlignment = Alignment.CenterEnd,
@@ -1412,7 +1399,7 @@ private fun FolderRow(
             ) { mode ->
                 when (mode) {
                     0 -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CouiCountBadge(
+                        UiUiCountBadge(
                             value = item.noteCount,
                         ) { count ->
                             BasicText(
@@ -1503,8 +1490,8 @@ private fun SearchResultRow(
     isUnlocked: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1577,14 +1564,14 @@ private fun AttachmentsBrowserDialog(
     onDismiss: () -> Unit,
     onOpenNote: (String) -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     var filter by remember { mutableStateOf(AttachmentKind.ALL) }
     val filtered = remember(items, filter) {
         if (filter == AttachmentKind.ALL) items else items.filter { it.kind == filter }
     }
 
-    CouiDialogContainer(
+    UiUiDialogContainer(
         horizontalPadding = 16.dp,
         scrimMaxAlpha = 0.56f,
         onDismiss = onDismiss,
@@ -1605,17 +1592,25 @@ private fun AttachmentsBrowserDialog(
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                BasicText(
-                    text = "Done",
-                    style = typography.headline.copy(
-                        color = colors.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.clickable(onClick = dismiss),
-                )
+                UiUiButton(
+                    onClick = dismiss,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
+                        .height(44.dp),
+                    shape = UiUiShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "Done",
+                        style = typography.headline.copy(
+                            color = colors.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                    )
+                }
             }
 
-            CouiSegmentedTabs(
+            UiUiSegmentedControl(
                 items = AttachmentKind.entries,
                 selectedIndex = AttachmentKind.entries.indexOf(filter),
                 onSelect = { idx -> filter = AttachmentKind.entries[idx] },
@@ -1658,7 +1653,7 @@ private fun AttachmentsBrowserDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(CouiShapes.Control)
+                                .clip(UiUiShapes.Control)
                                 .background(
                                     if (colors.isDark) Color.White.copy(alpha = 0.06f)
                                     else Color.Black.copy(alpha = 0.04f),
@@ -1712,14 +1707,13 @@ private fun NotesSettingsDialog(
     onSelectPaperStyle: (PaperStyle) -> Unit,
     onToggleAutoSortChecklist: (Boolean) -> Unit,
     onToggleGroupByDate: (Boolean) -> Unit,
-    onSelectAccentPreset: (AccentPreset) -> Unit,
     onClearPasscode: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
 
-    CouiDialogContainer(
+    UiUiDialogContainer(
         horizontalPadding = 16.dp,
         scrimMaxAlpha = 0.56f,
         onDismiss = onDismiss,
@@ -1740,14 +1734,22 @@ private fun NotesSettingsDialog(
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                BasicText(
-                    text = "Done",
-                    style = typography.headline.copy(
-                        color = colors.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    modifier = Modifier.clickable(onClick = dismiss),
-                )
+                UiUiButton(
+                    onClick = dismiss,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
+                        .height(44.dp),
+                    shape = UiUiShapes.Pill,
+                ) {
+                    BasicText(
+                        text = "Done",
+                        style = typography.headline.copy(
+                            color = colors.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                    )
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1758,7 +1760,7 @@ private fun NotesSettingsDialog(
                         fontWeight = FontWeight.SemiBold,
                     ),
                 )
-                CouiSegmentedTabs(
+                UiUiSegmentedControl(
                     items = NoteSortOrder.entries,
                     selectedIndex = NoteSortOrder.entries.indexOf(settings.defaultSortOrder),
                     onSelect = { idx -> onSelectSortOrder(NoteSortOrder.entries[idx]) },
@@ -1774,33 +1776,10 @@ private fun NotesSettingsDialog(
                         fontWeight = FontWeight.SemiBold,
                     ),
                 )
-                CouiSegmentedTabs(
+                UiUiSegmentedControl(
                     items = PaperStyle.entries,
                     selectedIndex = PaperStyle.entries.indexOf(settings.defaultPaperStyle),
                     onSelect = { idx -> onSelectPaperStyle(PaperStyle.entries[idx]) },
-                    labelOf = { it.label },
-                )
-            }
-
-            val accentOptions = remember {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    AccentPreset.entries
-                } else {
-                    AccentPreset.entries.filter { it != AccentPreset.MONET }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(
-                    text = "THEME ACCENT",
-                    style = typography.caption.copy(
-                        color = colors.labelSecondary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                CouiSegmentedTabs(
-                    items = accentOptions,
-                    selectedIndex = accentOptions.indexOf(settings.accentPreset).coerceAtLeast(0),
-                    onSelect = { idx -> onSelectAccentPreset(accentOptions[idx]) },
                     labelOf = { it.label },
                 )
             }
@@ -1815,7 +1794,7 @@ private fun NotesSettingsDialog(
                     style = typography.callout.copy(color = colors.labelPrimary),
                     modifier = Modifier.weight(1f),
                 )
-                CouiSwitch(
+                UiUiSwitch(
                     checked = settings.autoSortChecklist,
                     onCheckedChange = onToggleAutoSortChecklist,
                 )
@@ -1831,19 +1810,19 @@ private fun NotesSettingsDialog(
                     style = typography.callout.copy(color = colors.labelPrimary),
                     modifier = Modifier.weight(1f),
                 )
-                CouiSwitch(
+                UiUiSwitch(
                     checked = settings.groupByDate,
                     onCheckedChange = onToggleGroupByDate,
                 )
             }
 
             if (hasPasscode) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = onClearPasscode,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                        .height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                     containerColor = colors.destructiveRed.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
                 ) {
                     BasicText(

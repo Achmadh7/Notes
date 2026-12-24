@@ -39,22 +39,21 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.security.NoteLockManager
-import com.notedpad.app.ui.components.CouiOverlayController
-import com.notedpad.app.ui.components.CouiToastHost
+import com.notedpad.app.ui.components.UiUiOverlayController
+import com.notedpad.app.ui.components.UiUiToastHost
 import com.notedpad.app.ui.components.LocalAppAnimatedVisibility
 import com.notedpad.app.ui.components.LocalAppOverlayHost
 import com.notedpad.app.ui.components.LocalAppSharedTransition
 import com.notedpad.app.ui.components.LocalAppToastController
-import com.notedpad.app.ui.components.ProvideLiquidLightAngle
-import com.notedpad.app.ui.components.rememberCouiToastController
+import com.notedpad.app.ui.components.rememberUiUiToastController
 import com.notedpad.app.ui.editor.NoteEditorScreen
 import com.notedpad.app.ui.editor.NoteEditorViewModel
 import com.notedpad.app.ui.folders.FoldersScreen
 import com.notedpad.app.ui.folders.FoldersViewModel
 import com.notedpad.app.ui.notes.NotesListScreen
 import com.notedpad.app.ui.notes.NotesListViewModel
-import com.notedpad.app.ui.theme.AppMotion
-import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.UiUiMotion
+import com.notedpad.app.ui.theme.UiUiTheme
 
 private object Routes {
     const val FOLDERS = "folders"
@@ -87,7 +86,7 @@ fun NotedpadApp(
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
-    val reducedMotion = AppTheme.reducedMotion
+    val reducedMotion = UiUiTheme.reducedMotion
     LaunchedEffect(launchAction) {
         val action = launchAction ?: return@LaunchedEffect
         repository.awaitLoaded()
@@ -146,24 +145,23 @@ fun NotedpadApp(
         }
         onLaunchActionConsumed()
     }
-    val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = AppMotion.COUIInEase)
-    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 150, easing = AppMotion.COUIMoveEase)
-    val pushSlide = if (reducedMotion) tween<IntOffset>(durationMillis = 120) else AppMotion.folmeSpring(damping = 1.0f, response = 0.30f)
-    val pushDim = tween<Float>(durationMillis = 250, easing = AppMotion.COUIMoveEase)
-    val overlayController = remember { CouiOverlayController() }
-    val toastController = rememberCouiToastController()
-    val colors = AppTheme.colors
+    val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = UiUiMotion.EaseOut)
+    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 150, easing = UiUiMotion.EaseOut)
+    val pushSlide = if (reducedMotion) tween<IntOffset>(durationMillis = 120) else UiUiMotion.fromResponse(response = 0.30f, dampingRatio = 1.0f)
+    val pushDim = tween<Float>(durationMillis = 250, easing = UiUiMotion.EaseOut)
+    val overlayController = remember { UiUiOverlayController() }
+    val toastController = rememberUiUiToastController()
+    val colors = UiUiTheme.colors
     val rootBg = colors.groupedBackground
     val rootBackdrop = rememberLayerBackdrop {
         drawRect(rootBg)
         drawContent()
     }
 
-    ProvideLiquidLightAngle(reducedMotion = reducedMotion) {
-        CompositionLocalProvider(
-            LocalAppOverlayHost provides overlayController,
-            LocalAppToastController provides toastController,
-        ) {
+    CompositionLocalProvider(
+        LocalAppOverlayHost provides overlayController,
+        LocalAppToastController provides toastController,
+    ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
@@ -315,7 +313,7 @@ fun NotedpadApp(
                 }
             overlayController.RenderAll()
             }
-            CouiToastHost(
+            UiUiToastHost(
                 controller = toastController,
                 fromTop = true,
                 accentColor = colors.primary,
@@ -325,7 +323,6 @@ fun NotedpadApp(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(top = 8.dp, start = 16.dp, end = 16.dp),
             )
-            }
         }
     }
 }

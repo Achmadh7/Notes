@@ -3,7 +3,7 @@ package com.notedpad.app.ui.notes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import com.notedpad.app.ui.components.CouiSelectionCircle
+import com.notedpad.app.ui.components.UiUiSelectionCircle
 import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -90,35 +90,35 @@ import com.notedpad.app.data.model.NoteSortOrder
 import com.notedpad.app.data.model.NotesViewMode
 import com.notedpad.app.data.model.TimeBucket
 import com.notedpad.app.ui.components.DateFormatting
-import com.notedpad.app.ui.components.CouiContextMenu
-import com.notedpad.app.ui.components.CouiDropdownMode
-import com.notedpad.app.ui.components.CouiCard
-import com.notedpad.app.ui.components.CouiHairlineDivider
-import com.notedpad.app.ui.components.CouiMenuRow
-import com.notedpad.app.ui.theme.AppMotion
-import com.notedpad.app.ui.components.CouiGlassPillButton
-import com.notedpad.app.ui.theme.CouiRowHeights
-import com.notedpad.app.ui.components.CouiSearchBottomBar
-import com.notedpad.app.ui.components.CouiSearchPillContent
+import com.notedpad.app.ui.components.UiUiContextMenu
+import com.notedpad.app.ui.components.UiUiDropdownMode
+import com.notedpad.app.ui.components.UiUiGroupedCard
+import com.notedpad.app.ui.components.UiUiHairlineDivider
+import com.notedpad.app.ui.components.UiUiMenuRow
+import com.notedpad.app.ui.theme.UiUiMotion
+import com.notedpad.app.ui.components.UiUiButton
+import com.notedpad.app.ui.theme.UiUiMetrics
+import com.notedpad.app.ui.components.UiUiSearchBottomBar
+import com.notedpad.app.ui.components.UiUiSearchPillContent
 import com.notedpad.app.ui.components.buildSearchLayerOptions
-import com.notedpad.app.ui.components.CouiSegmentedTabs
-import com.notedpad.app.ui.theme.CouiShapes
-import com.notedpad.app.ui.components.CouiSwipeConfirmBar
-import com.notedpad.app.ui.components.CouiToastKind
+import com.notedpad.app.ui.components.UiUiSegmentedControl
+import com.notedpad.app.ui.theme.UiUiShapes
+import com.notedpad.app.ui.components.UiUiSwipeConfirmBar
+import com.notedpad.app.ui.components.UiUiToastKind
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.LocalAppToastController
-import com.notedpad.app.ui.components.LocalLiquidBackdrop
+import com.notedpad.app.ui.components.LocalUiUiBackdrop
 import com.notedpad.app.ui.components.MoveFolderDialog
 import com.notedpad.app.ui.components.appSharedBounds
-import com.notedpad.app.ui.components.liquidAmbientCanvas
-import com.notedpad.app.ui.components.couiTopAppBarGlow
-import com.notedpad.app.ui.components.rememberCouiToastController
+import com.notedpad.app.ui.components.uiUiAmbientCanvas
+import com.notedpad.app.ui.components.uiUiScrollEdgeEffect
+import com.notedpad.app.ui.components.rememberUiUiToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
 import com.notedpad.app.ui.lock.PinDialog
 import com.notedpad.app.ui.lock.PinPromptMode
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.UiUiTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -131,8 +131,8 @@ fun NotesListScreen(
     initialOpenSearch: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
     val context = LocalContext.current
 
     LaunchedEffect(initialOpenSearch) {
@@ -193,7 +193,7 @@ fun NotesListScreen(
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val toastController = LocalAppToastController.current ?: rememberCouiToastController()
+    val toastController = LocalAppToastController.current ?: rememberUiUiToastController()
     val dismissSearch = {
         focusManager.clearFocus()
         keyboardController?.hide()
@@ -207,21 +207,20 @@ fun NotesListScreen(
         drawContent()
     }
 
-    CompositionLocalProvider(LocalLiquidBackdrop provides screenBackdrop) {
+    CompositionLocalProvider(LocalUiUiBackdrop provides screenBackdrop) {
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(screenBg),
     ) {
-        CompositionLocalProvider(LocalLiquidBackdrop provides null) {
+        CompositionLocalProvider(LocalUiUiBackdrop provides null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(screenBackdrop)
-                .liquidAmbientCanvas(
-                    baseColor = screenBg,
-                    accentColor = colors.primary,
-                    isDark = colors.isDark,
+                .uiUiAmbientCanvas(
+                    colors = colors,
+                    accentGlow = true,
                 ),
         ) {
         LazyColumn(
@@ -285,13 +284,13 @@ fun NotesListScreen(
                                 } else {
                                     colors.groupedCardElevated
                                 },
-                                animationSpec = AppMotion.fastColorFade(AppTheme.reducedMotion),
+                                animationSpec = UiUiMotion.fastColorFade(UiUiTheme.reducedMotion),
                                 label = "TagFilterChip",
                             )
-                            CouiGlassPillButton(
+                            UiUiButton(
                                 onClick = { viewModel.toggleTagFilter(tagItem.tag) },
-                                modifier = Modifier.height(CouiRowHeights.Small),
-                                shape = CouiShapes.Pill,
+                                modifier = Modifier.height(UiUiMetrics.RowSmall),
+                                shape = UiUiShapes.Pill,
                                 containerColor = chipColor,
                             ) {
                                 BasicText(
@@ -318,9 +317,9 @@ fun NotesListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
-                            .clip(CouiShapes.Control)
+                            .clip(UiUiShapes.Control)
                             .background(colors.groupedCard)
-                            .border(0.75.dp, colors.galleryCardBorder, CouiShapes.Control),
+                            .border(0.75.dp, colors.galleryCardBorder, UiUiShapes.Control),
                     ) {
                         BasicText(
                             text = "Notes are permanently deleted after 30 days. Swipe left on a note to Recover or Delete.",
@@ -362,13 +361,13 @@ fun NotesListScreen(
                         )
                         if (!state.isSearchActive && !state.isTrash) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            CouiGlassPillButton(
+                            UiUiButton(
                                 onClick = {
                                     val created = viewModel.createNewNote()
                                     onOpenNote(created.id)
                                 },
                                 modifier = Modifier.height(44.dp),
-                                shape = CouiShapes.Pill,
+                                shape = UiUiShapes.Pill,
                                 containerColor = colors.primary,
                             ) {
                                 BasicText(
@@ -401,11 +400,10 @@ fun NotesListScreen(
                         item(key = "list_card_${section.bucket.name}") {
                             // animateItem: list <-> gallery and section changes fade/slide;
                             // animateContentSize: rows added/removed inside the card resize it smoothly.
-                            CouiCard(
+                            UiUiGroupedCard(
                                 modifier = Modifier
                                     .animateItem()
-                                    .padding(bottom = 12.dp)
-                                    .animateContentSize(AppMotion.standardSpring(AppTheme.reducedMotion)),
+                                    .padding(bottom = 12.dp),
                             ) {
                                 section.notes.forEachIndexed { idx, note ->
                                     val isUnlocked = !note.isLocked || note.id in state.unlockedNoteIds
@@ -434,7 +432,7 @@ fun NotesListScreen(
                                                 viewModel.restoreNote(note.id)
                                                 toastController.show(
                                                     title = "Restored",
-                                                    kind = CouiToastKind.Success,
+                                                    kind = UiUiToastKind.Success,
                                                 )
                                             } else {
                                                 viewModel.togglePin(note.id)
@@ -446,13 +444,13 @@ fun NotesListScreen(
                                                 viewModel.deleteNotePermanently(note.id)
                                                 toastController.show(
                                                     title = "Permanently deleted",
-                                                    kind = CouiToastKind.Delete,
+                                                    kind = UiUiToastKind.Delete,
                                                 )
                                             } else {
                                                 viewModel.softDeleteNote(note.id)
                                                 toastController.show(
                                                     title = "Deleted",
-                                                    kind = CouiToastKind.Delete,
+                                                    kind = UiUiToastKind.Delete,
                                                     actionLabel = "Undo",
                                                     onAction = { viewModel.restoreNote(note.id) },
                                                 )
@@ -460,7 +458,7 @@ fun NotesListScreen(
                                         },
                                     )
                                     if (idx < section.notes.lastIndex) {
-                                        CouiHairlineDivider(startInset = 16.dp)
+                                        UiUiHairlineDivider(startInset = 16.dp)
                                     }
                                 }
                             }
@@ -514,33 +512,31 @@ fun NotesListScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(statusPadding + 52.dp)
-                .couiTopAppBarGlow(
-                    edgeColor = screenBg,
-                    fromBottom = false,
-                    blurDp = 8.dp,
+                .uiUiScrollEdgeEffect(
+                    topHeight = statusPadding + 52.dp,
+                    blurRadius = 12.dp,
                 ),
         )
 
-        Row(
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(top = statusPadding + 8.dp, start = 16.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val topSwapReducedMotion = AppTheme.reducedMotion
+            val topSwapReducedMotion = UiUiTheme.reducedMotion
             AnimatedContent(
                 targetState = state.isSelecting,
-                transitionSpec = { AppMotion.glassSwap(topSwapReducedMotion) },
+                transitionSpec = { UiUiMotion.glassSwap(topSwapReducedMotion) },
                 contentAlignment = Alignment.CenterStart,
+                modifier = Modifier.align(Alignment.CenterStart),
                 label = "NotesTopLeading",
             ) { selecting ->
             if (selecting) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = { viewModel.selectAllVisible() },
-                    modifier = Modifier.height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Select All",
@@ -549,10 +545,10 @@ fun NotesListScreen(
                     )
                 }
             } else {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = onBack,
-                    modifier = Modifier.height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 10.dp, end = 14.dp),
@@ -574,10 +570,10 @@ fun NotesListScreen(
             }
             }
 
-            val reducedMotion = AppTheme.reducedMotion
-            val titleScale = AppMotion.standardSpring<Float>(reducedMotion)
+            val reducedMotion = UiUiTheme.reducedMotion
+            val titleScale = UiUiMotion.smooth<Float>(reducedMotion)
             val titleFade = tween<Float>(durationMillis = if (reducedMotion) 90 else 180)
-            val titleSlide = AppMotion.standardSpring<IntOffset>(reducedMotion)
+            val titleSlide = UiUiMotion.smooth<IntOffset>(reducedMotion)
             AnimatedVisibility(
                 visible = isScrolled,
                 enter = if (reducedMotion) {
@@ -594,27 +590,29 @@ fun NotesListScreen(
                         slideOutVertically(titleSlide) { -it / 3 } +
                         fadeOut(titleFade)
                 },
+                modifier = Modifier.align(Alignment.Center),
             ) {
                 BasicText(
                     text = state.headerTitle,
                     style = typography.headline.copy(color = colors.labelPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(start = 112.dp, end = 80.dp),
                 )
             }
 
             AnimatedContent(
                 targetState = state.isSelecting,
-                transitionSpec = { AppMotion.glassSwap(topSwapReducedMotion) },
+                transitionSpec = { UiUiMotion.glassSwap(topSwapReducedMotion) },
                 contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier.align(Alignment.CenterEnd),
                 label = "NotesTopTrailing",
             ) { selecting ->
             if (selecting) {
-                CouiGlassPillButton(
+                UiUiButton(
                     onClick = { viewModel.setSelectionMode(false) },
-                    modifier = Modifier.height(CouiRowHeights.Medium),
-                    shape = CouiShapes.Pill,
+                    modifier = Modifier.height(UiUiMetrics.RowMedium),
+                    shape = UiUiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Done",
@@ -629,9 +627,9 @@ fun NotesListScreen(
                 var optionsMenuAnchor by remember { mutableStateOf<Rect?>(null) }
                 Box(modifier = Modifier.onGloballyPositioned { optionsMenuAnchor = it.boundsInRoot() }) {
                     // Keep the trigger visible so GlassDropdownMenu visibly swells out of it on a neck.
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = { showFolderOptionsMenu = !showFolderOptionsMenu },
-                        modifier = Modifier.size(CouiRowHeights.Medium),
+                        modifier = Modifier.size(UiUiMetrics.RowMedium),
                         shape = CircleShape,
                     ) {
                         Image(
@@ -642,14 +640,14 @@ fun NotesListScreen(
                         )
                     }
 
-                    CouiContextMenu(
+                    UiUiContextMenu(
                         expanded = showFolderOptionsMenu,
                         onDismissRequest = { showFolderOptionsMenu = false },
                         anchorBounds = optionsMenuAnchor,
                     ) {
                         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                             val modes = NotesViewMode.entries
-                            CouiSegmentedTabs(
+                            UiUiSegmentedControl(
                                 items = modes,
                                 selectedIndex = modes.indexOf(state.viewMode),
                                 onSelect = { idx ->
@@ -659,9 +657,9 @@ fun NotesListScreen(
                             )
                         }
 
-                        CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                        UiUiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
 
-                        CouiMenuRow(
+                        UiUiMenuRow(
                             staggerIndex = 0,
                             onClick = {
                                 showFolderOptionsMenu = false
@@ -682,7 +680,7 @@ fun NotesListScreen(
                             )
                         }
 
-                        CouiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+                        UiUiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
 
                         BasicText(
                             text = "SORT BY",
@@ -691,7 +689,7 @@ fun NotesListScreen(
                         )
 
                         NoteSortOrder.entries.forEachIndexed { idx, order ->
-                            CouiMenuRow(
+                            UiUiMenuRow(
                                 staggerIndex = idx + 1,
                                 onClick = {
                                     viewModel.setSortOrder(order)
@@ -700,8 +698,8 @@ fun NotesListScreen(
                                 trailing = {
                                     AnimatedVisibility(
                                         visible = state.sortOrder == order,
-                                        enter = AppMotion.popEnter(topSwapReducedMotion),
-                                        exit = AppMotion.popExit(topSwapReducedMotion),
+                                        enter = UiUiMotion.popEnter(topSwapReducedMotion),
+                                        exit = UiUiMotion.popExit(topSwapReducedMotion),
                                     ) {
                                         Image(
                                             imageVector = NotesIcons.Checkmark,
@@ -719,9 +717,9 @@ fun NotesListScreen(
                             }
                         }
 
-                        CouiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+                        UiUiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
 
-                        CouiMenuRow(
+                        UiUiMenuRow(
                             staggerIndex = 4,
                             onClick = {
                                 viewModel.toggleGroupByDate()
@@ -730,8 +728,8 @@ fun NotesListScreen(
                             trailing = {
                                 AnimatedVisibility(
                                     visible = state.groupByDate,
-                                    enter = AppMotion.popEnter(topSwapReducedMotion),
-                                    exit = AppMotion.popExit(topSwapReducedMotion),
+                                    enter = UiUiMotion.popEnter(topSwapReducedMotion),
+                                    exit = UiUiMotion.popExit(topSwapReducedMotion),
                                 ) {
                                     Image(
                                         imageVector = NotesIcons.Checkmark,
@@ -759,10 +757,10 @@ fun NotesListScreen(
             !state.isTrash -> BottomBarMode.Search
             else -> BottomBarMode.None
         }
-        val barReducedMotion = AppTheme.reducedMotion
+        val barReducedMotion = UiUiTheme.reducedMotion
         AnimatedContent(
             targetState = bottomBarMode,
-            transitionSpec = { AppMotion.barSwap(barReducedMotion) },
+            transitionSpec = { UiUiMotion.barSwap(barReducedMotion) },
             modifier = Modifier.align(Alignment.BottomCenter),
             contentAlignment = Alignment.BottomCenter,
             label = "NotesBottomBar",
@@ -780,7 +778,7 @@ fun NotesListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = {
                             if (state.isTrash) {
                                 val count = state.selectedNoteIds.size
@@ -788,15 +786,15 @@ fun NotesListScreen(
                                 viewModel.setSelectionMode(false)
                                 toastController.show(
                                     title = "$count restored",
-                                    kind = CouiToastKind.Success,
+                                    kind = UiUiToastKind.Success,
                                 )
                             } else {
                                 movingBatch = true
                             }
                         },
                         enabled = state.selectedNoteIds.isNotEmpty(),
-                        modifier = Modifier.height(CouiRowHeights.Large),
-                        shape = CouiShapes.Pill,
+                        modifier = Modifier.height(UiUiMetrics.RowLarge),
+                        shape = UiUiShapes.Pill,
                     ) {
                         BasicText(
                             text = if (state.isTrash) "Recover" else "Move",
@@ -815,7 +813,7 @@ fun NotesListScreen(
                             style = typography.subheadline.copy(color = colors.labelSecondary),
                         )
                     }
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = {
                             val deletedIds = state.selectedNoteIds.toList()
                             val count = deletedIds.size
@@ -824,12 +822,12 @@ fun NotesListScreen(
                                 if (state.isTrash) {
                                     toastController.show(
                                         title = "$count deleted",
-                                        kind = CouiToastKind.Delete,
+                                        kind = UiUiToastKind.Delete,
                                     )
                                 } else {
                                     toastController.show(
                                         title = "$count deleted",
-                                        kind = CouiToastKind.Delete,
+                                        kind = UiUiToastKind.Delete,
                                         actionLabel = "Undo",
                                         onAction = { deletedIds.forEach { viewModel.restoreNote(it) } },
                                     )
@@ -837,8 +835,8 @@ fun NotesListScreen(
                             }
                         },
                         enabled = state.selectedNoteIds.isNotEmpty(),
-                        modifier = Modifier.height(CouiRowHeights.Large),
-                        shape = CouiShapes.Pill,
+                        modifier = Modifier.height(UiUiMetrics.RowLarge),
+                        shape = UiUiShapes.Pill,
                         containerColor = if (state.selectedNoteIds.isNotEmpty()) {
                             colors.destructiveRed.copy(alpha = if (colors.isDark) 0.28f else 0.18f)
                         } else {
@@ -857,13 +855,13 @@ fun NotesListScreen(
             }
 
             BottomBarMode.EmptyTrash -> {
-                CouiSwipeConfirmBar(
+                UiUiSwipeConfirmBar(
                     label = "Slide to Empty Trash",
                     onConfirmed = {
                         viewModel.emptyTrash()
                         toastController.show(
                             title = "Trash emptied",
-                            kind = CouiToastKind.Delete,
+                            kind = UiUiToastKind.Delete,
                         )
                     },
                     modifier = Modifier
@@ -888,7 +886,7 @@ fun NotesListScreen(
                 val searchLayers = remember(state.searchFilter) {
                     buildSearchLayerOptions(state.searchFilter, viewModel::setSearchFilter)
                 }
-                CouiSearchBottomBar(
+                UiUiSearchBottomBar(
                     isSearchActive = state.isSearchActive,
                     layers = searchLayers,
                     onActionClick = {
@@ -897,9 +895,9 @@ fun NotesListScreen(
                     },
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                        .padding(bottom = 4.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     searchContent = {
-                        CouiSearchPillContent(
+                        UiUiSearchPillContent(
                             query = state.searchQuery,
                             isActive = state.isSearchActive,
                             onQueryChange = viewModel::updateSearchQuery,
@@ -912,7 +910,7 @@ fun NotesListScreen(
                         Image(
                             imageVector = NotesIcons.SquareAndPencil,
                             contentDescription = "New Note",
-                            colorFilter = ColorFilter.tint(colors.primary),
+                            colorFilter = ColorFilter.tint(colors.onPrimary),
                             modifier = Modifier.size(22.dp),
                         )
                     },
@@ -924,15 +922,15 @@ fun NotesListScreen(
     }
 
     contextMenuNote?.let { target ->
-        CouiContextMenu(
+        UiUiContextMenu(
             expanded = contextMenuOpen,
             onDismissRequest = { contextMenuOpen = false },
             // Placed at the held note (falls back to the screen centre if its bounds are unknown).
             anchorBounds = noteBounds[target.id],
-            mode = if (noteBounds[target.id] != null) CouiDropdownMode.Anchored else CouiDropdownMode.Center,
+            mode = if (noteBounds[target.id] != null) UiUiDropdownMode.Anchored else UiUiDropdownMode.Center,
             alignment = if (noteBounds[target.id] != null) Alignment.TopStart else Alignment.Center,
         ) {
-            CouiMenuRow(
+            UiUiMenuRow(
                 onClick = {
                     contextMenuOpen = false
                     viewModel.setSelectionMode(true)
@@ -952,15 +950,15 @@ fun NotesListScreen(
                     style = typography.callout.copy(color = colors.labelPrimary),
                 )
             }
-            CouiHairlineDivider(startInset = 0.dp)
+            UiUiHairlineDivider(startInset = 0.dp)
             if (state.isTrash) {
-                CouiMenuRow(
+                UiUiMenuRow(
                     onClick = {
                         viewModel.restoreNote(target.id)
                         contextMenuOpen = false
                         toastController.show(
                             title = "Restored",
-                            kind = CouiToastKind.Success,
+                            kind = UiUiToastKind.Success,
                         )
                     },
                     trailing = {
@@ -977,14 +975,14 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         viewModel.deleteNotePermanently(target.id)
                         contextMenuOpen = false
                         toastController.show(
                             title = "Permanently deleted",
-                            kind = CouiToastKind.Delete,
+                            kind = UiUiToastKind.Delete,
                         )
                     },
                     trailing = {
@@ -1002,7 +1000,7 @@ fun NotesListScreen(
                     )
                 }
             } else {
-                CouiMenuRow(
+                UiUiMenuRow(
                     onClick = {
                         viewModel.togglePin(target.id)
                         contextMenuOpen = false
@@ -1021,8 +1019,8 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         contextMenuOpen = false
                         if (target.isLocked) {
@@ -1050,8 +1048,8 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         movingNote = target
                         contextMenuOpen = false
@@ -1060,7 +1058,7 @@ fun NotesListScreen(
                         Image(
                             imageVector = NotesIcons.Folder,
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(colors.moveViolet),
+                            colorFilter = ColorFilter.tint(colors.moveIndigo),
                             modifier = Modifier.size(18.dp),
                         )
                     },
@@ -1070,8 +1068,8 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         contextMenuOpen = false
                         val isUnlocked = !target.isLocked || target.id in state.unlockedNoteIds
@@ -1097,8 +1095,8 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         contextMenuOpen = false
                         val isUnlocked = !target.isLocked || target.id in state.unlockedNoteIds
@@ -1124,14 +1122,14 @@ fun NotesListScreen(
                         style = typography.callout.copy(color = colors.labelPrimary),
                     )
                 }
-                CouiHairlineDivider(startInset = 0.dp)
-                CouiMenuRow(
+                UiUiHairlineDivider(startInset = 0.dp)
+                UiUiMenuRow(
                     onClick = {
                         viewModel.softDeleteNote(target.id)
                         contextMenuOpen = false
                         toastController.show(
                             title = "Deleted",
-                            kind = CouiToastKind.Delete,
+                            kind = UiUiToastKind.Delete,
                             actionLabel = "Undo",
                             onAction = { viewModel.restoreNote(target.id) },
                         )
@@ -1241,13 +1239,13 @@ private fun SwipeableNoteRow(
     onMove: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    val reducedMotion = AppTheme.reducedMotion
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    val reducedMotion = UiUiTheme.reducedMotion
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val cardCorner = androidx.compose.foundation.shape.CornerSize(24.dp)
+    val cardCorner = androidx.compose.foundation.shape.CornerSize(22.dp)
     val noCorner = CornerSize(0.dp)
     val rowShape = RoundedCornerShape(
         topStart = if (isFirstInGroup) cardCorner else noCorner,
@@ -1281,7 +1279,7 @@ private fun SwipeableNoteRow(
                     .fillMaxHeight()
                     .background(if (isTrash) colors.primary else colors.pinOrange)
                     .clickable {
-                        scope.launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                        scope.launch { offsetX.animateTo(0f, UiUiMotion.smooth(reducedMotion)) }
                         onPinOrRestore()
                     },
                 contentAlignment = Alignment.Center,
@@ -1298,9 +1296,9 @@ private fun SwipeableNoteRow(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(colors.moveViolet)
+                        .background(colors.moveIndigo)
                         .clickable {
-                            scope.launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                            scope.launch { offsetX.animateTo(0f, UiUiMotion.smooth(reducedMotion)) }
                             onMove()
                         },
                     contentAlignment = Alignment.Center,
@@ -1319,7 +1317,7 @@ private fun SwipeableNoteRow(
                     .fillMaxHeight()
                     .background(colors.destructiveRed)
                     .clickable {
-                        scope.launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                        scope.launch { offsetX.animateTo(0f, UiUiMotion.smooth(reducedMotion)) }
                         onDelete()
                     },
                 contentAlignment = Alignment.Center,
@@ -1351,7 +1349,7 @@ private fun SwipeableNoteRow(
                             change.consume()
                             velocityTracker.addPosition(change.uptimeMillis, change.position)
                             rawDragX += dragAmount
-                            val rubber = -AppMotion.rubberBand(
+                            val rubber = -UiUiMotion.rubberBand(
                                 offset = -rawDragX,
                                 limit = maxSwipePx,
                                 coefficient = 0.25f,
@@ -1362,7 +1360,7 @@ private fun SwipeableNoteRow(
                         },
                         onDragEnd = {
                             val vx = velocityTracker.calculateVelocity().x
-                            val projected = AppMotion.projectMomentum(
+                            val projected = UiUiMotion.projectMomentum(
                                 position = offsetX.value,
                                 velocityPerSecond = vx,
                                 decelerationRate = 0.990f,
@@ -1373,20 +1371,20 @@ private fun SwipeableNoteRow(
                                 val target = if (shouldOpen) -maxSwipePx else 0f
                                 offsetX.animateTo(
                                     targetValue = target,
-                                    animationSpec = AppMotion.standardSpring(reducedMotion),
+                                    animationSpec = UiUiMotion.smooth(reducedMotion),
                                     initialVelocity = if (reducedMotion) 0f else vx,
                                 )
                             }
                         },
                         onDragCancel = {
-                            scope.launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                            scope.launch { offsetX.animateTo(0f, UiUiMotion.smooth(reducedMotion)) }
                         },
                     )
                 }
                 .combinedClickable(
                     onClick = {
                         if (offsetX.value < -10f) {
-                            scope.launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                            scope.launch { offsetX.animateTo(0f, UiUiMotion.smooth(reducedMotion)) }
                         } else {
                             onClick()
                         }
@@ -1399,11 +1397,11 @@ private fun SwipeableNoteRow(
             // Selection circle grows in from the leading edge and pushes the text aside smoothly.
             AnimatedVisibility(
                 visible = isSelecting,
-                enter = AppMotion.slotEnter(reducedMotion),
-                exit = AppMotion.slotExit(reducedMotion),
+                enter = UiUiMotion.slotEnter(reducedMotion),
+                exit = UiUiMotion.slotExit(reducedMotion),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CouiSelectionCircle(selected = isSelected)
+                    UiUiSelectionCircle(selected = isSelected)
                     Spacer(modifier = Modifier.width(12.dp))
                 }
             }
@@ -1474,17 +1472,17 @@ private fun NoteGalleryCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    val reducedMotion = AppTheme.reducedMotion
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    val reducedMotion = UiUiTheme.reducedMotion
     val cardBorderWidth by animateDpAsState(
         targetValue = if (isSelected) 2.dp else 0.75.dp,
-        animationSpec = AppMotion.standardSpring(reducedMotion),
+        animationSpec = UiUiMotion.smooth(reducedMotion),
         label = "GalleryCardBorderWidth",
     )
     val cardBorderColor by animateColorAsState(
         targetValue = if (isSelected) colors.primary else colors.galleryCardBorder,
-        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        animationSpec = UiUiMotion.fastColorFade(reducedMotion),
         label = "GalleryCardBorderColor",
     )
 
@@ -1497,12 +1495,12 @@ private fun NoteGalleryCard(
                 .fillMaxWidth()
                 .aspectRatio(0.84f)
                 .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-                .clip(CouiShapes.Card)
+                .clip(UiUiShapes.Card)
                 .background(colors.groupedCard)
                 .border(
                     width = cardBorderWidth,
                     color = cardBorderColor,
-                    shape = CouiShapes.Card,
+                    shape = UiUiShapes.Card,
                 )
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(12.dp),
@@ -1567,11 +1565,11 @@ private fun NoteGalleryCard(
             // Fully qualified: the enclosing Column's scoped overload would otherwise be picked.
             androidx.compose.animation.AnimatedVisibility(
                 visible = isSelecting,
-                enter = AppMotion.popEnter(reducedMotion),
-                exit = AppMotion.popExit(reducedMotion),
+                enter = UiUiMotion.popEnter(reducedMotion),
+                exit = UiUiMotion.popExit(reducedMotion),
                 modifier = Modifier.align(Alignment.BottomEnd),
             ) {
-                CouiSelectionCircle(
+                UiUiSelectionCircle(
                     selected = isSelected,
                     size = 20.dp,
                     idleFill = colors.groupedBackground,

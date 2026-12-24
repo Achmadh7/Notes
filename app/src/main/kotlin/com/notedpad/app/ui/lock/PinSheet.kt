@@ -44,12 +44,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.notedpad.app.ui.components.CouiDialogContainer
-import com.notedpad.app.ui.components.CouiGlassPillButton
-import com.notedpad.app.ui.components.CouiSwitch
-import com.notedpad.app.ui.components.LiquidSurfaceStyle
-import com.notedpad.app.ui.theme.AppMotion
-import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.components.UiUiGlassStyle
+import com.notedpad.app.ui.components.UiUiDialogContainer
+import com.notedpad.app.ui.components.UiUiButton
+import com.notedpad.app.ui.components.UiUiSwitch
+import com.notedpad.app.ui.theme.UiUiMotion
+import com.notedpad.app.ui.theme.UiUiTheme
 import com.notedpad.app.ui.theme.NotesIcons
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -72,9 +72,9 @@ fun PinDialog(
     getLockoutSeconds: () -> Int = { 0 },
     onDismiss: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    val typography = AppTheme.typography
-    val reducedMotion = AppTheme.reducedMotion
+    val colors = UiUiTheme.colors
+    val typography = UiUiTheme.typography
+    val reducedMotion = UiUiTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -159,7 +159,7 @@ fun PinDialog(
         PinPromptMode.REMOVE_LOCK -> "Passcode required to remove lock."
     }
 
-    CouiDialogContainer(
+    UiUiDialogContainer(
         horizontalPadding = 24.dp,
         scrimMaxAlpha = 0.42f,
         onDismiss = onDismiss,
@@ -179,7 +179,7 @@ fun PinDialog(
             Spacer(modifier = Modifier.height(10.dp))
             AnimatedContent(
                 targetState = title,
-                transitionSpec = { AppMotion.glassSwap(reducedMotion) },
+                transitionSpec = { UiUiMotion.glassSwap(reducedMotion) },
                 label = "PinTitle",
             ) { shownTitle ->
                 BasicText(
@@ -191,7 +191,7 @@ fun PinDialog(
             AnimatedContent(
                 targetState = subtitle to (errorMessage != null),
                 transitionSpec = {
-                    fadeIn(AppMotion.fastFade(reducedMotion)) togetherWith fadeOut(AppMotion.fastExit(reducedMotion))
+                    fadeIn(UiUiMotion.fastFade(reducedMotion)) togetherWith fadeOut(UiUiMotion.fastExit(reducedMotion))
                 },
                 label = "PinSubtitle",
             ) { (shownSubtitle, isError) ->
@@ -214,12 +214,12 @@ fun PinDialog(
                     val filled = idx < enteredPin.length
                     val dotScale by animateFloatAsState(
                         targetValue = if (filled) 1.15f else 0.92f,
-                        animationSpec = AppMotion.standardSpring(reducedMotion),
+                        animationSpec = UiUiMotion.smooth(reducedMotion),
                         label = "PinDotScale",
                     )
                     val dotFill by animateColorAsState(
                         targetValue = if (filled) colors.primary else Color.Transparent,
-                        animationSpec = AppMotion.fastColorFade(reducedMotion),
+                        animationSpec = UiUiMotion.fastColorFade(reducedMotion),
                         label = "PinDotColor",
                     )
                     Box(
@@ -259,7 +259,7 @@ fun PinDialog(
                             fontWeight = FontWeight.Medium,
                         ),
                     )
-                    CouiSwitch(
+                    UiUiSwitch(
                         checked = enableBiometricChoice,
                         onCheckedChange = { enableBiometricChoice = it },
                         contentDescription = "Use Biometric Unlock",
@@ -299,11 +299,11 @@ fun PinDialog(
                         onRequestBiometric != null
 
                     if (showBioBtn) {
-                        CouiGlassPillButton(
+                        UiUiButton(
                             onClick = { onRequestBiometric.invoke() },
                             modifier = Modifier.size(68.dp),
                             shape = CircleShape,
-                            style = LiquidSurfaceStyle.Clear,
+                            style = UiUiGlassStyle.Clear,
                         ) {
                             Image(
                                 imageVector = NotesIcons.FaceIdFingerprint,
@@ -321,7 +321,7 @@ fun PinDialog(
                         onClick = { onDigitPressed('0') },
                     )
 
-                    CouiGlassPillButton(
+                    UiUiButton(
                         onClick = {
                             if (enteredPin.isNotEmpty()) {
                                 enteredPin = enteredPin.dropLast(1)
@@ -330,7 +330,7 @@ fun PinDialog(
                         enabled = enteredPin.isNotEmpty(),
                         modifier = Modifier.size(68.dp),
                         shape = CircleShape,
-                        style = LiquidSurfaceStyle.Clear,
+                        style = UiUiGlassStyle.Clear,
                     ) {
                         Image(
                             imageVector = NotesIcons.Backspace,
@@ -359,16 +359,16 @@ private fun KeypadDigitButton(
     digit: Char,
     onClick: () -> Unit,
 ) {
-    val colors = AppTheme.colors
-    CouiGlassPillButton(
+    val colors = UiUiTheme.colors
+    UiUiButton(
         onClick = onClick,
         modifier = Modifier.size(68.dp),
         shape = CircleShape,
-        style = LiquidSurfaceStyle.Clear,
+        style = UiUiGlassStyle.Clear,
     ) {
         BasicText(
             text = digit.toString(),
-            style = AppTheme.typography.title1.copy(
+            style = UiUiTheme.typography.title1.copy(
                 color = colors.labelPrimary,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Medium,
