@@ -215,7 +215,8 @@ class NotesRepositoryTest {
 
     @Test
     fun `moveFolderOrder swaps siblings and collectAttachments respects lock state`() {
-        val repo = NotesRepository(InMemoryNoteStorage(baseFolders()), clock = { now })
+        var tick = now
+        val repo = NotesRepository(InMemoryNoteStorage(baseFolders()), clock = { ++tick })
         val work = repo.createFolder("Work")!!
         val study = repo.createFolder("Study")!!
         val before = repo.folders.value.filter { !it.isSystem && it.parentId == null }.map { it.id }

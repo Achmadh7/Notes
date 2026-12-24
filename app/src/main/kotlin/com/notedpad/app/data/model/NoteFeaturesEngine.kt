@@ -215,19 +215,27 @@ data class WebUrlRef(
 )
 
 object WebLinkParser {
-    private val URL_REGEX = Regex("""https?://[^\s\)\]\>\"']+""", RegexOption.IGNORE_CASE)
+    private val URL_REGEX = Regex(
+        """(?<![a-zA-Z0-9.@])((?:https?://|www\.)[^\s\)\]\>"']+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|dev|app|id|edu|gov|co|ai|me|sh)(?:/[^\s\)\]\>"']*)?)""",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun extractUrls(text: String): List<WebUrlRef> {
-        if (!text.contains("://")) return emptyList()
+        if (!text.contains('.')) return emptyList()
         return URL_REGEX.findAll(text).mapNotNull { match ->
-            val cleaned = match.value.trimEnd('.', ',', ';', ':', '!', '?')
-            if (cleaned.length <= 8) return@mapNotNull null
-            val host = cleaned.substringAfter("://").substringBefore('/').substringBefore('?').ifBlank { cleaned }
+            val raw = match.groupValues[1].trimEnd('.', ',', ';', ':', '!', '?')
+            if (raw.length < 4) return@mapNotNull null
+            val normalized = if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+                raw
+            } else {
+                "https://$raw"
+            }
+            val host = normalized.substringAfter("://").substringBefore('/').substringBefore('?').ifBlank { normalized }
             WebUrlRef(
-                url = cleaned,
+                url = normalized,
                 host = host,
                 startIndex = match.range.first,
-                endIndex = match.range.first + cleaned.length,
+                endIndex = match.range.first + raw.length,
             )
         }.toList()
     }
