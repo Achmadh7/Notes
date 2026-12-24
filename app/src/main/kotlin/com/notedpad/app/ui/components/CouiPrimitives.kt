@@ -4,33 +4,22 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -67,8 +56,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -103,6 +90,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -151,8 +139,12 @@ import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.CouiRowHeights
+import com.notedpad.app.ui.theme.CouiShapes
+import com.notedpad.app.ui.theme.CouiSquircleShape
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.NotesTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -160,148 +152,31 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-object IosShapes {
-    val Pill: CornerBasedShape = RoundedCornerShape(percent = 50)
-    val Card: CornerBasedShape = RoundedCornerShape(20.dp)
-    val Control: CornerBasedShape = RoundedCornerShape(14.dp)
-    val Toast: CornerBasedShape = RoundedCornerShape(22.dp)
-    val Sheet: CornerBasedShape = RoundedCornerShape(24.dp)
-    val Menu: CornerBasedShape = RoundedCornerShape(24.dp)
-    val Dialog: CornerBasedShape = RoundedCornerShape(26.dp)
-}
-
-object IosRowHeights {
-    val Small: Dp = 32.dp
-    val Medium: Dp = 40.dp
-    val Large: Dp = 48.dp
-}
-
-object IosMotion {
-    val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-
-    fun <T> standardSpring(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
-        if (reducedMotion) tween(durationMillis = 120)
-        else spring(dampingRatio = 1.0f, stiffness = 360f)
-
-    fun <T> fluidPressSpring(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
-        if (reducedMotion) tween(durationMillis = 120)
-        else spring(dampingRatio = 0.72f, stiffness = 360f)
-
-    fun overlayEnterSpec(reducedMotion: Boolean = false): FiniteAnimationSpec<Float> =
-        if (reducedMotion) tween(durationMillis = 110)
-        else spring(dampingRatio = 0.74f, stiffness = 340f)
-
-    fun overlayExitSpec(reducedMotion: Boolean = false): FiniteAnimationSpec<Float> =
-        tween(durationMillis = if (reducedMotion) 90 else 170, easing = EaseOut)
-
-    @OptIn(ExperimentalSharedTransitionApi::class)
-    fun morphBoundsTransform(reducedMotion: Boolean = false): BoundsTransform =
-        BoundsTransform { _, _ ->
-            if (reducedMotion) tween(durationMillis = 120)
-            else spring(dampingRatio = 1.0f, stiffness = 360f)
-        }
-
-    fun <T> fastExit(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
-        tween(durationMillis = if (reducedMotion) 90 else 150, easing = EaseOut)
-
-    fun fastFade(reducedMotion: Boolean = false): FiniteAnimationSpec<Float> =
-        tween(durationMillis = if (reducedMotion) 90 else 160, easing = EaseOut)
-
-    fun fastColorFade(reducedMotion: Boolean = false): FiniteAnimationSpec<Color> =
-        tween(durationMillis = if (reducedMotion) 90 else 150, easing = EaseOut)
-
-    fun rubberBand(offset: Float, limit: Float, coefficient: Float = 0.3f): Float {
-        if (limit <= 0f) return 0f
-        if (offset in 0f..limit) return offset
-        val overscroll = if (offset < 0f) -offset else offset - limit
-        val damped = (1f - 1f / (overscroll * coefficient / limit + 1f)) * limit
-        return if (offset < 0f) -damped else limit + damped
-    }
-
-    fun projectMomentum(
-        position: Float,
-        velocityPerSecond: Float,
-        decelerationRate: Float = 0.992f,
-    ): Float {
-        val clampedRate = decelerationRate.coerceIn(0.90f, 0.999f)
-        val delta = (velocityPerSecond / 1000f) * clampedRate / (1f - clampedRate)
-        return position + delta
-    }
-
-    fun glassSwap(reducedMotion: Boolean = false): ContentTransform =
-        if (reducedMotion) {
-            fadeIn(fastFade(true)) togetherWith fadeOut(fastExit(true))
-        } else {
-            ContentTransform(
-                targetContentEnter = fadeIn(fastFade(false)) + scaleIn(standardSpring(false), initialScale = 0.90f),
-                initialContentExit = fadeOut(fastExit(false)) + scaleOut(fastExit(false), targetScale = 0.90f),
-                sizeTransform = SizeTransform(clip = false) { _, _ -> standardSpring(false) },
-            )
-        }
-
-    fun barSwap(reducedMotion: Boolean = false): ContentTransform =
-        if (reducedMotion) {
-            fadeIn(fastFade(true)) togetherWith fadeOut(fastExit(true))
-        } else {
-            ContentTransform(
-                targetContentEnter = fadeIn(fastFade(false)) + slideInVertically(standardSpring(false)) { it / 2 },
-                initialContentExit = fadeOut(fastExit(false)) + slideOutVertically(fastExit(false)) { it / 2 },
-                sizeTransform = SizeTransform(clip = false),
-            )
-        }
-
-    fun slotEnter(reducedMotion: Boolean = false): EnterTransition =
-        if (reducedMotion) {
-            fadeIn(fastFade(true))
-        } else {
-            fadeIn(fastFade(false)) + expandHorizontally(tween(200, easing = EaseOut), expandFrom = Alignment.Start)
-        }
-
-    fun slotExit(reducedMotion: Boolean = false): ExitTransition =
-        if (reducedMotion) {
-            fadeOut(fastExit(true))
-        } else {
-            fadeOut(fastExit(false)) + shrinkHorizontally(tween(150, easing = EaseOut), shrinkTowards = Alignment.Start)
-        }
-
-    fun popEnter(reducedMotion: Boolean = false): EnterTransition =
-        if (reducedMotion) fadeIn(fastFade(true)) else fadeIn(fastFade(false)) + scaleIn(standardSpring(false), initialScale = 0.88f)
-
-    fun popExit(reducedMotion: Boolean = false): ExitTransition =
-        if (reducedMotion) fadeOut(fastExit(true)) else fadeOut(fastExit(false)) + scaleOut(fastExit(false), targetScale = 0.88f)
-
-    fun revealEnter(reducedMotion: Boolean = false): EnterTransition =
-        if (reducedMotion) fadeIn(fastFade(true)) else fadeIn(fastFade(false)) + expandVertically(standardSpring(false))
-
-    fun revealExit(reducedMotion: Boolean = false): ExitTransition =
-        if (reducedMotion) fadeOut(fastExit(true)) else fadeOut(fastExit(false)) + shrinkVertically(fastExit(false))
-}
-
 @Composable
-fun IosSelectionCircle(
+fun CouiSelectionCircle(
     selected: Boolean,
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
-    checkColor: Color = Color.Black,
+    checkColor: Color = Color.White,
     idleFill: Color = Color.Transparent,
     idleBorder: Color? = null,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val fill by animateColorAsState(
-        targetValue = if (selected) colors.accentGold else idleFill,
-        animationSpec = IosMotion.fastColorFade(reducedMotion),
-        label = "SelectionFill",
+        targetValue = if (selected) colors.primary else idleFill,
+        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        label = "CouiSelectionFill",
     )
     val border by animateColorAsState(
-        targetValue = if (selected) colors.accentGold else (idleBorder ?: colors.labelTertiary),
-        animationSpec = IosMotion.fastColorFade(reducedMotion),
-        label = "SelectionBorder",
+        targetValue = if (selected) colors.primary else (idleBorder ?: colors.labelTertiary),
+        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        label = "CouiSelectionBorder",
     )
     val checkT by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
-        label = "SelectionCheck",
+        animationSpec = AppMotion.standardSpring(reducedMotion),
+        label = "CouiSelectionCheck",
     )
     Box(
         modifier = modifier
@@ -334,17 +209,17 @@ val LocalAppAnimatedVisibility = staticCompositionLocalOf<AnimatedVisibilityScop
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.iosSharedBounds(
+fun Modifier.appSharedBounds(
     key: String,
     remeasure: Boolean = true,
     animatedVisibilityScope: AnimatedVisibilityScope? = LocalAppAnimatedVisibility.current,
 ): Modifier {
-    if (NotesTheme.reducedMotion) return this
+    if (AppTheme.reducedMotion) return this
     val sharedScope = LocalAppSharedTransition.current ?: return this
     val visScope = animatedVisibilityScope ?: return this
     return with(sharedScope) {
         val state = rememberSharedContentState(key = key)
-        val boundsTransform = IosMotion.morphBoundsTransform(false)
+        val boundsTransform = AppMotion.morphBoundsTransform(false)
         val resizeMode = if (remeasure) {
             SharedTransitionScope.ResizeMode.RemeasureToBounds
         } else {
@@ -353,7 +228,7 @@ fun Modifier.iosSharedBounds(
                 alignment = Alignment.Center,
             )
         }
-        this@iosSharedBounds.sharedBounds(
+        this@appSharedBounds.sharedBounds(
             sharedContentState = state,
             animatedVisibilityScope = visScope,
             boundsTransform = boundsTransform,
@@ -364,17 +239,17 @@ fun Modifier.iosSharedBounds(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.iosAboveSharedMorph(
+fun Modifier.appAboveSharedMorph(
     animatedVisibilityScope: AnimatedVisibilityScope? = LocalAppAnimatedVisibility.current,
 ): Modifier {
-    if (NotesTheme.reducedMotion) return this
+    if (AppTheme.reducedMotion) return this
     val sharedScope = LocalAppSharedTransition.current ?: return this
     val visScope = animatedVisibilityScope ?: return this
-    val enterFade = tween<Float>(durationMillis = 200, easing = IosMotion.EaseOut)
-    val exitFade = tween<Float>(durationMillis = 220, easing = IosMotion.EaseOut)
+    val enterFade = tween<Float>(durationMillis = 200, easing = AppMotion.COUIMoveEase)
+    val exitFade = tween<Float>(durationMillis = 220, easing = AppMotion.COUIMoveEase)
     return with(sharedScope) {
         with(visScope) {
-            this@iosAboveSharedMorph
+            this@appAboveSharedMorph
                 .renderInSharedTransitionScopeOverlay(
                     renderInOverlay = { isTransitionActive && visScope.transition.isRunning },
                     zIndexInOverlay = 1f,
@@ -385,11 +260,11 @@ fun Modifier.iosAboveSharedMorph(
 }
 
 @Composable
-fun IosSurfaceCard(
+fun CouiGlassCard(
     modifier: Modifier = Modifier,
-    shape: CornerBasedShape = IosShapes.Card,
+    shape: Shape = CouiShapes.Card,
     backgroundColor: Color? = null,
-    style: LiquidSurfaceStyle = if (backgroundColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Frosted,
+    style: LiquidSurfaceStyle = if (backgroundColor != null) LiquidSurfaceStyle.Regular else LiquidSurfaceStyle.Frosted,
     backdrop: Backdrop? = null,
     blurDp: Dp? = null,
     tintAlpha: Float? = null,
@@ -430,24 +305,23 @@ fun IosSurfaceCard(
 }
 
 @Composable
-fun IosPlainPanel(
+fun CouiPlainPanel(
     modifier: Modifier = Modifier,
-    shape: CornerBasedShape = IosShapes.Sheet,
+    shape: Shape = CouiShapes.Sheet,
     backgroundColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val fill = backgroundColor ?: colors.groupedCard.copy(alpha = if (colors.isDark) 0.94f else 0.96f)
+    val colors = AppTheme.colors
+    val fill = backgroundColor ?: colors.groupedCardElevated.copy(alpha = if (colors.isDark) 0.96f else 0.98f)
     Box(
         modifier = modifier
             .clip(shape)
             .background(fill)
-            .border(0.75.dp, colors.separator.copy(alpha = 0.50f), shape),
+            .border(0.75.dp, colors.divider.copy(alpha = 0.50f), shape),
         content = content,
     )
 }
 
-/** Tracks pointer position without consuming events so click and drag modifiers still fire. */
 private class InteractiveHighlightState {
     var pointerPosition by mutableStateOf(Offset.Unspecified)
 }
@@ -497,31 +371,31 @@ private fun DrawScope.drawInteractiveHighlight(
 }
 
 @Composable
-fun IosPillButton(
+fun CouiGlassPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: CornerBasedShape = CircleShape,
+    shape: Shape = CircleShape,
     containerColor: Color? = null,
-    style: LiquidSurfaceStyle = if (containerColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Clear,
+    style: LiquidSurfaceStyle = if (containerColor != null) LiquidSurfaceStyle.Regular else LiquidSurfaceStyle.Clear,
     hapticOnPress: Boolean = true,
     pull: Boolean = true,
     backdrop: Backdrop? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = NotesTheme.colors.isDark
+    val isDark = AppTheme.colors.isDark
     val density = LocalDensity.current
     val viewConfig = LocalViewConfiguration.current
     val scope = rememberCoroutineScope()
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val highlightState = remember { InteractiveHighlightState() }
     val pressProgress by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidPillPress",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiPillPress",
     )
 
     val maxPullPx = with(density) { 10.dp.toPx() }
@@ -540,7 +414,7 @@ fun IosPillButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = IosRowHeights.Small, minHeight = IosRowHeights.Small)
+            .defaultMinSize(minWidth = CouiRowHeights.Small, minHeight = CouiRowHeights.Small)
             .trackInteractiveHighlight(highlightState, enabled = enabled && !reducedMotion)
             .then(
                 if (enabled && pull && !reducedMotion) {
@@ -569,8 +443,8 @@ fun IosPillButton(
                                 }
                             }
                             scope.launch {
-                                launch { pullX.animateTo(0f, IosMotion.fluidPressSpring(false)) }
-                                launch { pullY.animateTo(0f, IosMotion.fluidPressSpring(false)) }
+                                launch { pullX.animateTo(0f, AppMotion.fluidPressSpring(false)) }
+                                launch { pullY.animateTo(0f, AppMotion.fluidPressSpring(false)) }
                             }
                         }
                     }
@@ -631,10 +505,10 @@ private class ButtonGroupTracker(
 private val LocalButtonGroupTracker = staticCompositionLocalOf<ButtonGroupTracker?> { null }
 
 @Composable
-fun IosButtonGroup(
+fun CouiGlassButtonGroup(
     modifier: Modifier = Modifier,
-    height: Dp = IosRowHeights.Medium,
-    shape: CornerBasedShape = IosShapes.Pill,
+    height: Dp = CouiRowHeights.Medium,
+    shape: Shape = CouiShapes.Pill,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(2.dp),
     horizontalPadding: Dp = 6.dp,
     tintColor: Color? = null,
@@ -642,9 +516,9 @@ fun IosButtonGroup(
     backdrop: Backdrop? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     var groupCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pressedItems by remember { mutableIntStateOf(0) }
 
@@ -693,15 +567,15 @@ fun IosButtonGroup(
             dropletW.snapTo(w)
             dropletPlaced = true
         } else {
-            launch { dropletX.animateTo(x, IosMotion.fluidPressSpring(false)) }
-            launch { dropletW.animateTo(w, IosMotion.fluidPressSpring(false)) }
+            launch { dropletX.animateTo(x, AppMotion.fluidPressSpring(false)) }
+            launch { dropletW.animateTo(w, AppMotion.fluidPressSpring(false)) }
         }
     }
 
     val dropletAlpha by animateFloatAsState(
         targetValue = if (targetBounds != null) 1f else 0f,
-        animationSpec = IosMotion.fastFade(reducedMotion),
-        label = "ButtonGroupDropletAlpha",
+        animationSpec = AppMotion.fastFade(reducedMotion),
+        label = "CouiButtonGroupDropletAlpha",
     )
     val stretchFactor = if (reducedMotion || targetBounds == null) 0f else {
         (abs(targetBounds.first - dropletX.value) / targetBounds.second.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -710,22 +584,20 @@ fun IosButtonGroup(
     val resolvedBackdrop = currentLiquidBackdrop(backdrop)
     val pressProgress by animateFloatAsState(
         targetValue = if (pressedItems > 0) 1f else 0f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidGroupSwell",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiGroupSwell",
     )
     val swellX = if (reducedMotion) 1f else 1f + 0.045f * pressProgress
     val swellY = if (reducedMotion) 1f else 1f + 0.022f * pressProgress
 
-    CompositionLocalProvider(
-        LocalButtonGroupTracker provides tracker,
-    ) {
+    CompositionLocalProvider(LocalButtonGroupTracker provides tracker) {
         Box(
             modifier = modifier
                 .height(height)
                 .onGloballyPositioned { groupCoords = it }
                 .liquidGlassSurface(
                     shape = shape,
-                    style = if (tintColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Clear,
+                    style = if (tintColor != null) LiquidSurfaceStyle.Regular else LiquidSurfaceStyle.Clear,
                     tintColor = tintColor,
                     backdrop = resolvedBackdrop,
                     blurDp = 2.dp,
@@ -754,14 +626,13 @@ fun IosButtonGroup(
                         .width(with(density) { dropletW.value.toDp() })
                         .height((height - 6.dp).coerceAtLeast(24.dp))
                         .liquidGlassSurface(
-                            shape = IosShapes.Pill,
-                            style = LiquidSurfaceStyle.Clear,
-                            tintAlpha = (if (colors.isDark) 0.14f else 0.18f) * dropletAlpha,
+                            shape = CouiShapes.Pill,
+                            style = LiquidSurfaceStyle.LiftedLens,
+                            tintAlpha = (if (colors.isDark) 0.16f else 0.22f) * dropletAlpha,
                             backdrop = resolvedBackdrop,
                             blurDp = 1.dp,
                             refractionHeightDp = 10.dp * dropletAlpha,
                             refractionAmountDp = 22.dp * dropletAlpha,
-                            chromaticAberration = true,
                             elevatedShadow = false,
                             pressProgress = if (pressedItems > 0) 1f else 0.35f,
                             layerBlock = {
@@ -786,17 +657,17 @@ fun IosButtonGroup(
 }
 
 @Composable
-fun IosButtonGroupItem(
+fun CouiGlassButtonGroupItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selected: Boolean = false,
-    shape: CornerBasedShape = IosShapes.Pill,
+    shape: Shape = CouiShapes.Pill,
     selectedTint: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val itemKey = remember { Any() }
     val interactionSource = remember { MutableInteractionSource() }
@@ -804,11 +675,11 @@ fun IosButtonGroupItem(
     val highlightState = remember { InteractiveHighlightState() }
     val pressProgress by animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidGroupItemLens",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiGroupItemLens",
     )
     val itemScale = if (reducedMotion) 1f else 1f + 0.04f * pressProgress
-    val activeBg = selectedTint ?: if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f)
+    val activeBg = selectedTint ?: colors.container8
     val tracker = LocalButtonGroupTracker.current
     var latestCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -867,7 +738,7 @@ fun IosButtonGroupItem(
 }
 
 @Composable
-fun IosButtonGroupSeparator(
+fun CouiGlassButtonGroupSeparator(
     modifier: Modifier = Modifier,
     height: Dp = 20.dp,
 ) {
@@ -875,25 +746,25 @@ fun IosButtonGroupSeparator(
         modifier = modifier
             .width(1.dp)
             .height(height)
-            .background(NotesTheme.colors.separator.copy(alpha = 0.5f)),
+            .background(AppTheme.colors.divider),
     )
 }
 
 @Composable
-fun <T> IosSegmentedTabs(
+fun <T> CouiSegmentedTabs(
     items: List<T>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     labelOf: (T) -> String,
     modifier: Modifier = Modifier,
-    height: Dp = IosRowHeights.Medium,
+    height: Dp = CouiRowHeights.Medium,
     backdrop: Backdrop? = null,
     iconOf: ((T) -> ImageVector?)? = null,
 ) {
     if (items.isEmpty()) return
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val safeIndex = selectedIndex.coerceIn(0, items.lastIndex)
@@ -907,7 +778,7 @@ fun <T> IosSegmentedTabs(
     val animIndex = remember { Animatable(safeIndex.toFloat()) }
     LaunchedEffect(safeIndex, isDragging) {
         if (!isDragging) {
-            animIndex.animateTo(safeIndex.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
+            animIndex.animateTo(safeIndex.toFloat(), AppMotion.fluidPressSpring(reducedMotion))
         }
     }
     val lensActive = isDragging || (!reducedMotion && animIndex.isRunning)
@@ -916,26 +787,25 @@ fun <T> IosSegmentedTabs(
     }
     val lensScaleX by animateFloatAsState(
         targetValue = if (lensActive && !reducedMotion) 1.08f else 1f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidTabsScaleX",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiTabsScaleX",
     )
     val lensScaleY by animateFloatAsState(
         targetValue = if (lensActive && !reducedMotion) 1.04f else 1f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidTabsScaleY",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiTabsScaleY",
     )
 
     val insetPx = with(density) { 3.dp.toPx() }
     val innerWidthPx = (trackWidthPx - insetPx * 2f).coerceAtLeast(1f)
     val slotWidthPx = innerWidthPx / items.size
-    val troughBg = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .onSizeChanged { if (it.width > 0) trackWidthPx = it.width }
-            .clip(IosShapes.Pill)
+            .clip(CouiShapes.Pill)
             .pointerInput(items.size, slotWidthPx, safeIndex) {
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -957,14 +827,14 @@ fun <T> IosSegmentedTabs(
                             onSelect(target)
                         }
                         scope.launch {
-                            animIndex.animateTo(target.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
+                            animIndex.animateTo(target.toFloat(), AppMotion.fluidPressSpring(reducedMotion))
                         }
                     },
                     onDragCancel = {
                         isDragging = false
                         velocityStretch = 0f
                         scope.launch {
-                            animIndex.animateTo(safeIndex.toFloat(), IosMotion.fluidPressSpring(reducedMotion))
+                            animIndex.animateTo(safeIndex.toFloat(), AppMotion.fluidPressSpring(reducedMotion))
                         }
                     },
                 )
@@ -975,7 +845,7 @@ fun <T> IosSegmentedTabs(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(trackBackdrop)
-                .background(troughBg),
+                .background(colors.container8),
         )
 
         val thumbWidthDp = with(density) { slotWidthPx.toDp() }
@@ -986,20 +856,18 @@ fun <T> IosSegmentedTabs(
                 .width(thumbWidthDp)
                 .fillMaxHeight()
                 .liquidGlassSurface(
-                    shape = IosShapes.Pill,
-                    style = LiquidSurfaceStyle.Clear,
-                    tintColor = if (colors.isDark) Color.White else Color.White,
+                    shape = CouiShapes.Pill,
+                    style = LiquidSurfaceStyle.LiftedLens,
                     tintAlpha = when {
-                        lensActive -> if (colors.isDark) 0.08f else 0.22f
-                        colors.isDark -> 0.14f
-                        else -> 0.82f
+                        lensActive -> if (colors.isDark) 0.14f else 0.30f
+                        colors.isDark -> 0.56f
+                        else -> 0.90f
                     },
                     backdrop = combinedLensBackdrop,
-                    blurDp = if (lensActive) 0.dp else 4.dp,
+                    blurDp = if (lensActive) 0.dp else 3.dp,
                     refractionHeightDp = 12.dp,
                     refractionAmountDp = 24.dp,
-                    chromaticAberration = true,
-                    elevatedShadow = false,
+                    shadowTintColor = colors.primary,
                     layerBlock = {
                         scaleX = lensScaleX + 0.06f * stretchT
                         scaleY = lensScaleY - 0.03f * stretchT
@@ -1019,7 +887,7 @@ fun <T> IosSegmentedTabs(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(IosShapes.Pill)
+                        .clip(CouiShapes.Pill)
                         .clickable {
                             if (!isSelected) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1039,7 +907,7 @@ fun <T> IosSegmentedTabs(
                                 imageVector = icon,
                                 contentDescription = null,
                                 colorFilter = ColorFilter.tint(
-                                    if (isSelected) colors.accentGold else colors.labelSecondary,
+                                    if (isSelected) colors.primary else colors.labelSecondary,
                                 ),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -1063,7 +931,7 @@ fun <T> IosSegmentedTabs(
 }
 
 @Composable
-fun IosRangeSlider(
+fun CouiRangeSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -1071,15 +939,15 @@ fun IosRangeSlider(
     step: Float = 0f,
     label: String? = null,
     valueLabel: String? = null,
-    activeColor: Color = Color(0xFF3291FF),
+    activeColor: Color = AppTheme.colors.primary,
     labelColor: Color? = null,
     enabled: Boolean = true,
     contentDescription: String? = label,
     backdrop: Backdrop? = null,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val resolvedLabel = labelColor ?: colors.labelPrimary
@@ -1092,8 +960,8 @@ fun IosRangeSlider(
     var lastHapticValue by remember { mutableFloatStateOf(value) }
     val pressProgress by animateFloatAsState(
         targetValue = if (isPressed && enabled) 1f else 0f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidSliderPress",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiSliderPress",
     )
     val thumbScale = if (reducedMotion) 1f else 1f + 0.24f * pressProgress
 
@@ -1103,7 +971,6 @@ fun IosRangeSlider(
     val thumbHeightDp = 22.dp
     val thumbWidthPx = with(density) { thumbWidthDp.toPx() }
     val maxTravel = (trackWidthPx - thumbWidthPx).coerceAtLeast(1f)
-    val inactiveTrack = if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1126,11 +993,7 @@ fun IosRangeSlider(
                 if (!valueLabel.isNullOrEmpty()) {
                     BasicText(
                         text = valueLabel,
-                        style = TextStyle(
-                            color = resolvedLabel,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = TextStyle(color = resolvedLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                     )
                 }
             }
@@ -1147,14 +1010,10 @@ fun IosRangeSlider(
                         range = valueRange,
                         steps = if (step > 0f) ((span / step).roundToInt() - 1).coerceAtLeast(0) else 0,
                     )
-                    if (!contentDescription.isNullOrBlank()) {
-                        this.contentDescription = contentDescription
-                    }
+                    if (!contentDescription.isNullOrBlank()) this.contentDescription = contentDescription
                     if (!enabled) disabled()
                     setProgress { target ->
-                        if (!enabled) {
-                            false
-                        } else {
+                        if (!enabled) false else {
                             latestOnValueChange(target.coerceIn(valueRange.start, valueRange.endInclusive))
                             true
                         }
@@ -1201,14 +1060,14 @@ fun IosRangeSlider(
                     .fillMaxWidth()
                     .height(6.dp)
                     .layerBackdrop(trackBackdrop)
-                    .clip(IosShapes.Pill)
-                    .background(inactiveTrack),
+                    .clip(CouiShapes.Pill)
+                    .background(colors.container12),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction.coerceAtLeast(0.01f))
                         .height(6.dp)
-                        .clip(IosShapes.Pill)
+                        .clip(CouiShapes.Pill)
                         .background(activeColor),
                 )
             }
@@ -1218,15 +1077,15 @@ fun IosRangeSlider(
                     .offset { IntOffset((fraction * maxTravel).roundToInt(), 0) }
                     .size(width = thumbWidthDp, height = thumbHeightDp)
                     .liquidGlassSurface(
-                        shape = IosShapes.Pill,
-                        style = if (isPressed) LiquidSurfaceStyle.Clear else LiquidSurfaceStyle.Tinted,
+                        shape = CouiShapes.Pill,
+                        style = LiquidSurfaceStyle.LiftedLens,
                         tintColor = Color.White,
-                        tintAlpha = if (isPressed) 0.14f else 0.88f,
+                        tintAlpha = if (isPressed) 0.18f else 0.90f,
                         backdrop = combinedThumbBackdrop,
-                        blurDp = if (isPressed) 0.dp else 4.dp,
+                        blurDp = if (isPressed) 0.dp else 3.dp,
                         refractionHeightDp = 8.dp,
                         refractionAmountDp = 18.dp,
-                        chromaticAberration = isPressed,
+                        shadowTintColor = activeColor,
                         pressProgress = pressProgress,
                         layerBlock = {
                             scaleX = thumbScale
@@ -1239,18 +1098,18 @@ fun IosRangeSlider(
 }
 
 @Composable
-fun IosLiquidToggle(
+fun CouiSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    accentColor: Color = NotesTheme.colors.accentGold,
+    accentColor: Color = AppTheme.colors.primary,
     contentDescription: String? = null,
     backdrop: Backdrop? = null,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
@@ -1258,10 +1117,10 @@ fun IosLiquidToggle(
     val trackBackdrop = rememberLayerBackdrop()
     val combinedThumbBackdrop = rememberCombinedBackdrop(resolvedBackdrop, trackBackdrop)
 
-    val trackW = 54.dp
-    val trackH = 30.dp
-    val thumbW = 32.dp
-    val thumbH = 24.dp
+    val trackW = 50.dp
+    val trackH = 28.dp
+    val thumbW = 24.dp
+    val thumbH = 22.dp
     val insetDp = 3.dp
     val travelPx = with(density) { (trackW - thumbW - insetDp * 2).toPx() }.coerceAtLeast(1f)
 
@@ -1269,23 +1128,21 @@ fun IosLiquidToggle(
     val fractionAnim = remember { Animatable(if (checked) 1f else 0f) }
     LaunchedEffect(checked, isDragging) {
         if (!isDragging) {
-            fractionAnim.animateTo(if (checked) 1f else 0f, IosMotion.fluidPressSpring(reducedMotion))
+            fractionAnim.animateTo(if (checked) 1f else 0f, AppMotion.fluidPressSpring(reducedMotion))
         }
     }
 
     val currentFraction = fractionAnim.value.coerceIn(0f, 1f)
     val trackColor by animateColorAsState(
-        targetValue = if (currentFraction >= 0.5f) accentColor else {
-            if (colors.isDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
-        },
-        animationSpec = IosMotion.fastColorFade(reducedMotion),
-        label = "LiquidToggleTrack",
+        targetValue = if (currentFraction >= 0.5f) accentColor else colors.container12,
+        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        label = "CouiSwitchTrack",
     )
     val isRefractive = isDragging || (!reducedMotion && fractionAnim.isRunning)
     val thumbScale by animateFloatAsState(
-        targetValue = if (isRefractive && !reducedMotion) 1.16f else 1f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "LiquidToggleThumbScale",
+        targetValue = if (isRefractive && !reducedMotion) 1.15f else 1f,
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiSwitchThumbScale",
     )
 
     Box(
@@ -1326,7 +1183,7 @@ fun IosLiquidToggle(
                         scope.launch {
                             fractionAnim.animateTo(
                                 if (nextChecked) 1f else 0f,
-                                IosMotion.fluidPressSpring(reducedMotion),
+                                AppMotion.fluidPressSpring(reducedMotion),
                             )
                         }
                     },
@@ -1335,7 +1192,7 @@ fun IosLiquidToggle(
                         scope.launch {
                             fractionAnim.animateTo(
                                 if (checked) 1f else 0f,
-                                IosMotion.fluidPressSpring(reducedMotion),
+                                AppMotion.fluidPressSpring(reducedMotion),
                             )
                         }
                     },
@@ -1355,7 +1212,7 @@ fun IosLiquidToggle(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(trackBackdrop)
-                .clip(IosShapes.Pill)
+                .clip(CouiShapes.Pill)
                 .background(trackColor),
         )
 
@@ -1365,15 +1222,15 @@ fun IosLiquidToggle(
                 .offset { IntOffset((currentFraction * travelPx).roundToInt(), 0) }
                 .size(width = thumbW, height = thumbH)
                 .liquidGlassSurface(
-                    shape = IosShapes.Pill,
-                    style = if (isRefractive) LiquidSurfaceStyle.Clear else LiquidSurfaceStyle.Frosted,
+                    shape = CouiShapes.Pill,
+                    style = LiquidSurfaceStyle.LiftedLens,
                     tintColor = Color.White,
-                    tintAlpha = if (isRefractive) 0.14f else 0.94f,
+                    tintAlpha = if (isRefractive) 0.16f else 0.96f,
                     backdrop = combinedThumbBackdrop,
-                    blurDp = if (isRefractive) 0.dp else 2.dp,
-                    refractionHeightDp = 8.dp,
+                    blurDp = if (isRefractive) 0.dp else 1.5.dp,
+                    refractionHeightDp = 7.dp,
                     refractionAmountDp = 16.dp,
-                    chromaticAberration = isRefractive,
+                    shadowTintColor = if (checked) accentColor else null,
                     layerBlock = {
                         scaleX = thumbScale
                         scaleY = thumbScale
@@ -1383,33 +1240,33 @@ fun IosLiquidToggle(
     }
 }
 
-enum class IosCheckboxShape { Rounded, Circle }
+enum class CouiCheckboxShape { Rounded, Circle }
 
 @Composable
-fun IosCheckbox(
+fun CouiCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
     enabled: Boolean = true,
-    accentColor: Color = Color(0xFFD6A015),
-    shapeStyle: IosCheckboxShape = IosCheckboxShape.Rounded,
+    accentColor: Color = AppTheme.colors.primary,
+    shapeStyle: CouiCheckboxShape = CouiCheckboxShape.Rounded,
     size: Dp = 22.dp,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
-    val boxShape = if (shapeStyle == IosCheckboxShape.Circle) CircleShape else RoundedCornerShape(7.dp)
+    val boxShape = if (shapeStyle == CouiCheckboxShape.Circle) CircleShape else CouiSquircleShape(8.dp, 2.5f)
     val fill by animateColorAsState(
         targetValue = if (checked) accentColor else Color.Transparent,
-        animationSpec = IosMotion.fastColorFade(reducedMotion),
-        label = "CheckboxFill",
+        animationSpec = AppMotion.fastColorFade(reducedMotion),
+        label = "CouiCheckboxFill",
     )
-    val borderCol = if (checked) accentColor else colors.separator
+    val borderCol = if (checked) accentColor else colors.divider
     val boxScale by animateFloatAsState(
         targetValue = if (checked) 1f else 0.94f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
-        label = "CheckboxScale",
+        animationSpec = AppMotion.standardSpring(reducedMotion),
+        label = "CouiCheckboxScale",
     )
 
     Row(
@@ -1458,7 +1315,7 @@ fun IosCheckbox(
                     }
                     drawPath(
                         path = path,
-                        color = if (colors.isDark) Color.Black else Color.White,
+                        color = Color.White,
                         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
                 }
@@ -1474,7 +1331,7 @@ fun IosCheckbox(
 }
 
 @Composable
-fun IosTextInput(
+fun CouiTextInput(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1484,7 +1341,7 @@ fun IosTextInput(
     clearable: Boolean = true,
     enabled: Boolean = true,
     singleLine: Boolean = true,
-    accentColor: Color = Color(0xFFD6A015),
+    accentColor: Color = AppTheme.colors.primary,
     focusRequester: FocusRequester? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -1492,8 +1349,8 @@ fun IosTextInput(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val shakeOffset = remember { Animatable(0f) }
 
     LaunchedEffect(shakeTrigger) {
@@ -1504,8 +1361,8 @@ fun IosTextInput(
         }
     }
 
-    val wellBg = if (colors.isDark) Color(0xFF1C1C1E) else Color(0xFFEFEFF4)
-    val borderColor = if (!errorMessage.isNullOrBlank()) colors.destructiveRed else colors.separator.copy(alpha = 0.6f)
+    val wellBg = colors.container4
+    val borderColor = if (!errorMessage.isNullOrBlank()) colors.destructiveRed else colors.divider
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1514,11 +1371,11 @@ fun IosTextInput(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = IosRowHeights.Medium)
+                .heightIn(min = CouiRowHeights.Medium)
                 .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
-                .clip(IosShapes.Control)
+                .clip(CouiShapes.Control)
                 .background(wellBg)
-                .border(1.dp, borderColor, IosShapes.Control)
+                .border(1.dp, borderColor, CouiShapes.Control)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1571,8 +1428,8 @@ fun IosTextInput(
             ) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !errorMessage.isNullOrBlank(),
-                    enter = fadeIn(IosMotion.fastFade(reducedMotion)),
-                    exit = fadeOut(IosMotion.fastExit(reducedMotion)),
+                    enter = fadeIn(AppMotion.fastFade(reducedMotion)),
+                    exit = fadeOut(AppMotion.fastExit(reducedMotion)),
                 ) {
                     BasicText(
                         text = errorMessage.orEmpty(),
@@ -1591,27 +1448,27 @@ fun IosTextInput(
     }
 }
 
-data class IosSelectOption<T>(
+data class CouiSelectOption<T>(
     val value: T,
     val label: String,
     val enabled: Boolean = true,
 )
 
 @Composable
-fun <T> IosSelectDropdown(
-    options: List<IosSelectOption<T>>,
+fun <T> CouiSelectDropdown(
+    options: List<CouiSelectOption<T>>,
     selectedValue: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
     placeholder: String = "Select…",
-    accentColor: Color = Color(0xFFD6A015),
+    accentColor: Color = AppTheme.colors.primary,
     rowLabel: String? = null,
     rowIcon: ImageVector? = null,
-    triggerHeight: Dp = IosRowHeights.Large,
+    triggerHeight: Dp = CouiRowHeights.Large,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val density = LocalDensity.current
     val overlayHost = LocalAppOverlayHost.current
     val capturedBackdrop = currentLiquidBackdrop()
@@ -1622,8 +1479,8 @@ fun <T> IosSelectDropdown(
     val selectedOption = options.firstOrNull { it.value == selectedValue }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = IosMotion.standardSpring(reducedMotion),
-        label = "LiquidSelectChevron",
+        animationSpec = AppMotion.standardSpring(reducedMotion),
+        label = "CouiSelectChevron",
     )
 
     Column(
@@ -1633,11 +1490,7 @@ fun <T> IosSelectDropdown(
         if (!label.isNullOrEmpty()) {
             BasicText(
                 text = label,
-                style = TextStyle(
-                    color = colors.labelSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                style = TextStyle(color = colors.labelSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
             )
         }
 
@@ -1654,7 +1507,7 @@ fun <T> IosSelectDropdown(
                     .fillMaxWidth()
                     .height(triggerHeight)
                     .liquidGlassSurface(
-                        shape = IosShapes.Control,
+                        shape = CouiShapes.Control,
                         style = LiquidSurfaceStyle.Clear,
                         backdrop = capturedBackdrop,
                         blurDp = 3.dp,
@@ -1726,7 +1579,7 @@ fun <T> IosSelectDropdown(
             val popupKey = remember { Any() }
             val openAnim = remember { Animatable(0f) }
             LaunchedEffect(expanded) {
-                openAnim.animateTo(1f, IosMotion.overlayEnterSpec(reducedMotion))
+                openAnim.animateTo(1f, AppMotion.overlayEnterSpec(reducedMotion))
             }
             val latestOverlay by rememberUpdatedState<@Composable () -> Unit> {
                 BackHandler { expanded = false }
@@ -1748,7 +1601,7 @@ fun <T> IosSelectDropdown(
                     val x = (anchor?.left?.roundToInt() ?: 16).coerceIn(16, (maxW - triggerWidthPx - 16).coerceAtLeast(16))
                     val y = ((anchor?.bottom?.roundToInt() ?: (maxH / 2)) + gapPx).coerceIn(16, (maxH - 220).coerceAtLeast(16))
 
-                    IosSurfaceCard(
+                    CouiGlassCard(
                         modifier = Modifier
                             .offset { IntOffset(x, y) }
                             .width(popupWidthDp)
@@ -1765,15 +1618,12 @@ fun <T> IosSelectDropdown(
                                 indication = null,
                                 onClick = {},
                             ),
-                        shape = IosShapes.Card,
-                        style = LiquidSurfaceStyle.Clear,
-                        backgroundColor = if (colors.isDark) Color(0xFF141418) else Color.White,
-                        blurDp = 4.5.dp,
-                        tintAlpha = if (colors.isDark) 0.14f else 0.24f,
-                        contrast = 1.04f,
+                        shape = CouiShapes.Menu,
+                        style = LiquidSurfaceStyle.Frosted,
+                        backgroundColor = if (colors.isDark) colors.groupedCardElevated else colors.surfaceTop,
+                        blurDp = 16.dp,
+                        tintAlpha = if (colors.isDark) 0.72f else 0.84f,
                         forceDirectionalHighlight = true,
-                        refractionHeightDp = 16.dp,
-                        refractionAmountDp = 32.dp,
                         backdrop = capturedBackdrop,
                     ) {
                         Column(
@@ -1816,7 +1666,7 @@ fun <T> IosSelectDropdown(
                                     }
                                 }
                                 if (index < options.lastIndex) {
-                                    IosHairlineDivider(startInset = 14.dp)
+                                    CouiHairlineDivider(startInset = 14.dp)
                                 }
                             }
                         }
@@ -1831,23 +1681,23 @@ fun <T> IosSelectDropdown(
     }
 }
 
-enum class IosDropdownMode { Neck, Center, Anchored }
+enum class CouiDropdownMode { Neck, Center, Anchored }
 
 @Composable
-fun IosContextMenu(
+fun CouiContextMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     offset: IntOffset = IntOffset(0, 12),
     alignment: Alignment = Alignment.TopEnd,
     anchorBounds: Rect? = null,
-    mode: IosDropdownMode = if (alignment == Alignment.Center) IosDropdownMode.Center else IosDropdownMode.Neck,
+    mode: CouiDropdownMode = if (alignment == Alignment.Center) CouiDropdownMode.Center else CouiDropdownMode.Neck,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlayHost = LocalAppOverlayHost.current
     val capturedBackdrop = currentLiquidBackdrop()
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val scope = rememberCoroutineScope()
     val latestDismiss by rememberUpdatedState(onDismissRequest)
     val latestContent by rememberUpdatedState(content)
@@ -1863,10 +1713,10 @@ fun IosContextMenu(
             if (expanded) {
                 isClosing = false
                 isMounted = true
-                openAnim.animateTo(1f, IosMotion.overlayEnterSpec(reducedMotion))
+                openAnim.animateTo(1f, AppMotion.overlayEnterSpec(reducedMotion))
             } else if (isMounted) {
                 isClosing = true
-                openAnim.animateTo(0f, IosMotion.overlayExitSpec(reducedMotion))
+                openAnim.animateTo(0f, AppMotion.overlayExitSpec(reducedMotion))
                 isMounted = false
                 isClosing = false
             }
@@ -1876,7 +1726,7 @@ fun IosContextMenu(
             if (isClosing) return
             isClosing = true
             scope.launch {
-                openAnim.animateTo(0f, IosMotion.overlayExitSpec(reducedMotion))
+                openAnim.animateTo(0f, AppMotion.overlayExitSpec(reducedMotion))
                 latestDismiss()
             }
         }
@@ -1887,7 +1737,7 @@ fun IosContextMenu(
             BackHandler(enabled = !isClosing, onBack = ::requestDismiss)
             val rawT = openAnim.value
             val clampedT = rawT.coerceIn(0f, 1f)
-            val isCentered = mode == IosDropdownMode.Center || alignment == Alignment.Center || anchorBounds == null
+            val isCentered = mode == CouiDropdownMode.Center || alignment == Alignment.Center || anchorBounds == null
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1909,7 +1759,7 @@ fun IosContextMenu(
                 val spaceAbove = if (anchor != null) anchor.top.roundToInt() - edgePad - gapPx else 0
                 val openAbove = !isCentered && anchor != null && menuSize != IntSize.Zero &&
                     menuSize.height > spaceBelow && spaceAbove > spaceBelow
-                val isAnchoredRow = mode == IosDropdownMode.Anchored
+                val isAnchoredRow = mode == CouiDropdownMode.Anchored
                 val isTrailing = !isAnchoredRow && anchor != null && anchor.center.x > maxW * 0.5f
 
                 val placedOffset = if (!isCentered && anchor != null && menuSize != IntSize.Zero) {
@@ -1944,7 +1794,7 @@ fun IosContextMenu(
                     else -> 0f
                 }
 
-                IosSurfaceCard(
+                CouiGlassCard(
                     modifier = modifier
                         .then(
                             if (isCentered) {
@@ -1967,17 +1817,17 @@ fun IosContextMenu(
                             indication = null,
                             onClick = {},
                         ),
-                    shape = IosShapes.Menu,
-                    style = LiquidSurfaceStyle.Clear,
-                    backgroundColor = if (colors.isDark) Color(0xFF141418) else Color.White,
-                    blurDp = 4.5.dp,
-                    tintAlpha = if (colors.isDark) 0.14f else 0.24f,
-                    contrast = 1.04f,
+                    shape = CouiShapes.Menu,
+                    style = LiquidSurfaceStyle.Frosted,
+                    backgroundColor = if (colors.isDark) Color(0xFF262626) else Color(0xFFEEEEEE),
+                    blurDp = 16.dp,
+                    tintAlpha = if (colors.isDark) 0.68f else 0.80f,
+                    contrast = 1.02f,
                     forceDirectionalHighlight = true,
                     backdrop = capturedBackdrop,
                     provideNestedGlass = true,
-                    refractionHeightDp = 18.dp,
-                    refractionAmountDp = 36.dp,
+                    refractionHeightDp = 16.dp,
+                    refractionAmountDp = 32.dp,
                 ) {
                     Column(
                         modifier = Modifier.padding(vertical = 6.dp),
@@ -2001,13 +1851,13 @@ fun IosContextMenu(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
-        IosSurfaceCard(
+        CouiGlassCard(
             modifier = modifier.widthIn(min = 210.dp, max = 270.dp),
-            shape = IosShapes.Menu,
-            style = LiquidSurfaceStyle.Clear,
-            backgroundColor = if (colors.isDark) Color(0xFF141418) else Color.White,
-            blurDp = 4.5.dp,
-            tintAlpha = if (colors.isDark) 0.14f else 0.24f,
+            shape = CouiShapes.Menu,
+            style = LiquidSurfaceStyle.Frosted,
+            backgroundColor = if (colors.isDark) Color(0xFF262626) else Color(0xFFEEEEEE),
+            blurDp = 16.dp,
+            tintAlpha = if (colors.isDark) 0.68f else 0.80f,
             forceDirectionalHighlight = true,
             backdrop = emptyBackdrop(),
             provideNestedGlass = true,
@@ -2021,7 +1871,7 @@ fun IosContextMenu(
 }
 
 @Composable
-fun IosMenuRow(
+fun CouiMenuRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -2030,12 +1880,13 @@ fun IosMenuRow(
     trailing: (@Composable () -> Unit)? = null,
     label: @Composable () -> Unit,
 ) {
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val revealAnim = remember { Animatable(if (reducedMotion || staggerIndex < 0) 1f else 0f) }
     LaunchedEffect(staggerIndex, reducedMotion) {
         if (!reducedMotion && staggerIndex >= 0) {
             delay((staggerIndex.coerceAtMost(8) * 24).toLong())
-            revealAnim.animateTo(1f, IosMotion.standardSpring(false))
+            revealAnim.animateTo(1f, AppMotion.standardSpring(false))
         } else {
             revealAnim.snapTo(1f)
         }
@@ -2057,7 +1908,14 @@ fun IosMenuRow(
                     scaleY = s
                 }
             }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CouiSquircleShape(14.dp, 2.5f))
+            .then(
+                if (destructive) {
+                    Modifier.background(colors.destructiveRed.copy(alpha = 0.06f))
+                } else {
+                    Modifier
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -2073,32 +1931,32 @@ fun IosMenuRow(
     }
 }
 
-enum class IosToastKind { Info, Success, Delete, Warning }
+enum class CouiToastKind { Info, Success, Delete, Warning }
 
-data class IosToastMessage(
+data class CouiToastMessage(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
     val description: String? = null,
     val actionLabel: String? = null,
     val onAction: (() -> Unit)? = null,
-    val kind: IosToastKind = IosToastKind.Info,
+    val kind: CouiToastKind = CouiToastKind.Info,
     val durationMs: Long = 3500L,
 )
 
-class IosToastController(private val maxVisible: Int = 3) {
-    private val _messages = mutableStateListOf<IosToastMessage>()
-    val current: IosToastMessage? get() = _messages.lastOrNull()
-    val items: List<IosToastMessage> get() = _messages.toList()
+class CouiToastController(private val maxVisible: Int = 3) {
+    private val _messages = mutableStateListOf<CouiToastMessage>()
+    val current: CouiToastMessage? get() = _messages.lastOrNull()
+    val items: List<CouiToastMessage> get() = _messages.toList()
 
     fun show(
         title: String,
         description: String? = null,
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null,
-        kind: IosToastKind = IosToastKind.Info,
+        kind: CouiToastKind = CouiToastKind.Info,
         durationMs: Long = 3500L,
     ): String {
-        val msg = IosToastMessage(
+        val msg = CouiToastMessage(
             title = title,
             description = description,
             actionLabel = actionLabel,
@@ -2118,22 +1976,22 @@ class IosToastController(private val maxVisible: Int = 3) {
     }
 }
 
-val LocalAppToastController = staticCompositionLocalOf<IosToastController?> { null }
+val LocalAppToastController = staticCompositionLocalOf<CouiToastController?> { null }
 
 @Composable
-fun rememberIosToastController(maxVisible: Int = 3): IosToastController =
-    remember(maxVisible) { IosToastController(maxVisible) }
+fun rememberCouiToastController(maxVisible: Int = 3): CouiToastController =
+    remember(maxVisible) { CouiToastController(maxVisible) }
 
 @Composable
-fun IosToastHost(
-    controller: IosToastController,
+fun CouiToastHost(
+    controller: CouiToastController,
     modifier: Modifier = Modifier,
     fromTop: Boolean = true,
     backdrop: Backdrop? = null,
-    accentColor: Color = Color(0xFFD6A015),
+    accentColor: Color = AppTheme.colors.primary,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val active = controller.current
@@ -2149,34 +2007,33 @@ fun IosToastHost(
     AnimatedVisibility(
         visible = active != null,
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        enter = fadeIn(IosMotion.fastFade(reducedMotion)) +
-            slideInVertically(IosMotion.standardSpring(reducedMotion)) { if (fromTop) -it else it / 2 } +
-            scaleIn(IosMotion.overlayEnterSpec(reducedMotion), initialScale = 0.92f),
-        exit = fadeOut(IosMotion.fastExit(reducedMotion)) +
-            slideOutVertically(IosMotion.fastExit(reducedMotion)) { if (fromTop) -it else it / 2 } +
-            scaleOut(IosMotion.fastExit(reducedMotion), targetScale = 0.94f),
+        enter = fadeIn(AppMotion.fastFade(reducedMotion)) +
+            slideInVertically(AppMotion.standardSpring(reducedMotion)) { if (fromTop) -it else it / 2 } +
+            scaleIn(AppMotion.overlayEnterSpec(reducedMotion), initialScale = 0.92f),
+        exit = fadeOut(AppMotion.fastExit(reducedMotion)) +
+            slideOutVertically(AppMotion.fastExit(reducedMotion)) { if (fromTop) -it else it / 2 } +
+            scaleOut(AppMotion.fastExit(reducedMotion), targetScale = 0.94f),
     ) {
         val msg = active ?: return@AnimatedVisibility
         val swipeOffset = remember(msg.id) { Animatable(0f) }
         val dismissThresholdPx = with(density) { 80.dp.toPx() }
         val swipeAlpha = (1f - (abs(swipeOffset.value) / (dismissThresholdPx * 1.8f))).coerceIn(0.35f, 1f)
         val badgeIcon = when (msg.kind) {
-            IosToastKind.Success -> NotesIcons.Checkmark
-            IosToastKind.Delete -> NotesIcons.Trash
-            IosToastKind.Warning -> NotesIcons.LockClosed
-            IosToastKind.Info -> null
+            CouiToastKind.Success -> NotesIcons.Checkmark
+            CouiToastKind.Delete -> NotesIcons.Trash
+            CouiToastKind.Warning -> NotesIcons.LockClosed
+            CouiToastKind.Info -> null
         }
         val badgeTint = when (msg.kind) {
-            IosToastKind.Success -> Color(0xFF30D158)
-            IosToastKind.Delete -> colors.destructiveRed
-            IosToastKind.Warning -> colors.pinOrange
-            IosToastKind.Info -> accentColor
+            CouiToastKind.Success -> colors.successGreen
+            CouiToastKind.Delete -> colors.destructiveRed
+            CouiToastKind.Warning -> colors.pinOrange
+            CouiToastKind.Info -> accentColor
         }
-        val paneShape = if (msg.description.isNullOrBlank()) IosShapes.Pill else IosShapes.Toast
+        val paneShape = if (msg.description.isNullOrBlank()) CouiShapes.Pill else CouiShapes.Toast
         val stackDepth = (controller.items.size - 1).coerceIn(0, 2)
 
         Box(contentAlignment = Alignment.TopCenter) {
-            // Render stacked backing cards peeking behind the active toast (from oldest to newest).
             for (depth in stackDepth downTo 1) {
                 val peekDp = (depth * if (fromTop) 7 else -7).dp
                 val backScale = (1f - depth * 0.055f).coerceAtLeast(0.84f)
@@ -2192,16 +2049,12 @@ fun IosToastHost(
                             alpha = backAlpha
                         }
                         .clip(paneShape)
-                        .background(
-                            (if (colors.isDark) Color(0xFF1A1A1E) else Color.White).copy(
-                                alpha = if (colors.isDark) 0.56f else 0.78f,
-                            ),
-                        )
-                        .border(0.65.dp, colors.separator.copy(alpha = 0.35f), paneShape),
+                        .background(colors.surfaceTop.copy(alpha = if (colors.isDark) 0.56f else 0.78f))
+                        .border(0.65.dp, colors.divider.copy(alpha = 0.4f), paneShape),
                 )
             }
 
-            IosSurfaceCard(
+            CouiGlassCard(
                 modifier = Modifier
                     .wrapContentWidth()
                     .widthIn(max = 320.dp)
@@ -2222,18 +2075,18 @@ fun IosToastHost(
                                 if (abs(swipeOffset.value) >= dismissThresholdPx) {
                                     controller.dismiss(msg.id)
                                 } else {
-                                    scope.launch { swipeOffset.animateTo(0f, IosMotion.standardSpring(reducedMotion)) }
+                                    scope.launch { swipeOffset.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
                                 }
                             },
                             onDragCancel = {
-                                scope.launch { swipeOffset.animateTo(0f, IosMotion.standardSpring(reducedMotion)) }
+                                scope.launch { swipeOffset.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
                             },
                         )
                     },
                 shape = paneShape,
                 style = LiquidSurfaceStyle.Frosted,
-                blurDp = 10.5.dp,
-                tintAlpha = if (colors.isDark) 0.52f else 0.76f,
+                blurDp = 12.dp,
+                tintAlpha = if (colors.isDark) 0.62f else 0.80f,
                 backdrop = backdrop,
             ) {
                 val hasAction = !msg.actionLabel.isNullOrBlank() && msg.onAction != null
@@ -2270,11 +2123,7 @@ fun IosToastHost(
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         BasicText(
                             text = msg.title,
-                            style = TextStyle(
-                                color = colors.labelPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
+                            style = TextStyle(color = colors.labelPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -2292,8 +2141,8 @@ fun IosToastHost(
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 30.dp)
-                                .clip(IosShapes.Pill)
-                                .background(accentColor.copy(alpha = if (colors.isDark) 0.24f else 0.16f))
+                                .clip(CouiShapes.Pill)
+                                .background(colors.secondaryHalftone)
                                 .clickable {
                                     msg.onAction.invoke()
                                     controller.dismiss(msg.id)
@@ -2303,11 +2152,7 @@ fun IosToastHost(
                         ) {
                             BasicText(
                                 text = msg.actionLabel.orEmpty(),
-                                style = TextStyle(
-                                    color = accentColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
+                                style = TextStyle(color = accentColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                             )
                         }
                     }
@@ -2317,7 +2162,7 @@ fun IosToastHost(
     }
 }
 
-data class IosSearchLayerOption(
+data class CouiSearchLayerOption(
     val key: String,
     val label: String,
     val icon: ImageVector,
@@ -2327,17 +2172,17 @@ data class IosSearchLayerOption(
 )
 
 @Composable
-fun IosSearchBottomBar(
+fun CouiSearchBottomBar(
     isSearchActive: Boolean,
     onActionClick: () -> Unit,
     modifier: Modifier = Modifier,
-    layers: List<IosSearchLayerOption> = emptyList(),
+    layers: List<CouiSearchLayerOption> = emptyList(),
     backdrop: Backdrop? = null,
     searchContent: @Composable RowScope.() -> Unit,
     actionIcon: @Composable () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val resolvedBackdrop = currentLiquidBackdrop(backdrop)
     val visibleLayers = remember(layers) { layers.take(4) }
@@ -2345,15 +2190,15 @@ fun IosSearchBottomBar(
     val searchHighlight = remember { InteractiveHighlightState() }
     val searchSwell by animateFloatAsState(
         targetValue = if (isSearchActive && !reducedMotion) 1.015f else 1f,
-        animationSpec = IosMotion.fluidPressSpring(reducedMotion),
-        label = "SearchActiveSwell",
+        animationSpec = AppMotion.fluidPressSpring(reducedMotion),
+        label = "CouiSearchSwell",
     )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .height(IosRowHeights.Large),
+            .height(CouiRowHeights.Large),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -2363,12 +2208,12 @@ fun IosSearchBottomBar(
                 .fillMaxHeight()
                 .trackInteractiveHighlight(searchHighlight, enabled = !reducedMotion)
                 .liquidGlassSurface(
-                    shape = IosShapes.Pill,
-                    style = LiquidSurfaceStyle.Clear,
+                    shape = CouiShapes.Pill,
+                    style = LiquidSurfaceStyle.Regular,
                     backdrop = resolvedBackdrop,
-                    blurDp = 2.5.dp,
-                    refractionHeightDp = 18.dp,
-                    refractionAmountDp = 38.dp,
+                    blurDp = 6.dp,
+                    refractionHeightDp = 16.dp,
+                    refractionAmountDp = 34.dp,
                     pressProgress = if (isSearchActive) 0.35f else 0f,
                     layerBlock = {
                         scaleX = searchSwell
@@ -2392,25 +2237,25 @@ fun IosSearchBottomBar(
                 else -> -1
             },
             transitionSpec = {
-                val enter = fadeIn(IosMotion.fastFade(reducedMotion)) +
-                    scaleIn(IosMotion.fluidPressSpring(reducedMotion), initialScale = 0.88f)
-                val exit = fadeOut(IosMotion.fastExit(reducedMotion)) +
-                    scaleOut(IosMotion.fastExit(reducedMotion), targetScale = 0.88f)
+                val enter = fadeIn(AppMotion.fastFade(reducedMotion)) +
+                    scaleIn(AppMotion.fluidPressSpring(reducedMotion), initialScale = 0.88f)
+                val exit = fadeOut(AppMotion.fastExit(reducedMotion)) +
+                    scaleOut(AppMotion.fastExit(reducedMotion), targetScale = 0.88f)
                 (enter togetherWith exit).using(SizeTransform(clip = false))
             },
             contentAlignment = Alignment.CenterEnd,
-            label = "SearchBarTrailingSlot",
+            label = "CouiSearchBarTrailingSlot",
         ) { trailingMode ->
             when (trailingMode) {
                 1 -> {
                     Row(
                         modifier = Modifier
-                            .height(IosRowHeights.Large)
+                            .height(CouiRowHeights.Large)
                             .liquidGlassSurface(
-                                shape = IosShapes.Pill,
-                                style = LiquidSurfaceStyle.Clear,
+                                shape = CouiShapes.Pill,
+                                style = LiquidSurfaceStyle.Regular,
                                 backdrop = resolvedBackdrop,
-                                blurDp = 2.5.dp,
+                                blurDp = 6.dp,
                                 refractionHeightDp = 16.dp,
                                 refractionAmountDp = 32.dp,
                             )
@@ -2421,21 +2266,17 @@ fun IosSearchBottomBar(
                         visibleLayers.forEach { layer ->
                             val pillFill = when {
                                 !layer.selected -> Color.Transparent
-                                layer.isDefault -> if (colors.isDark) {
-                                    Color.White.copy(alpha = 0.12f)
-                                } else {
-                                    Color.Black.copy(alpha = 0.08f)
-                                }
-                                else -> colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                                layer.isDefault -> colors.container8
+                                else -> colors.secondaryHalftone
                             }
                             val iconTint = when {
                                 !layer.selected -> colors.labelSecondary
                                 layer.isDefault -> colors.labelPrimary
-                                else -> colors.accentGold
+                                else -> colors.primary
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(width = 42.dp, height = IosRowHeights.Large)
+                                    .size(width = 42.dp, height = CouiRowHeights.Large)
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
@@ -2469,9 +2310,9 @@ fun IosSearchBottomBar(
                     }
                 }
                 0 -> {
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = onActionClick,
-                        modifier = Modifier.size(IosRowHeights.Large),
+                        modifier = Modifier.size(CouiRowHeights.Large),
                         shape = CircleShape,
                         backdrop = resolvedBackdrop,
                     ) {
@@ -2485,18 +2326,18 @@ fun IosSearchBottomBar(
 }
 
 @Composable
-fun IosSwipeConfirmBar(
+fun CouiSwipeConfirmBar(
     label: String,
     onConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFFFF453A),
+    accentColor: Color = AppTheme.colors.destructiveRed,
     threshold: Float = 0.78f,
     backdrop: Backdrop? = null,
     thumbContent: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val latestConfirm by rememberUpdatedState(onConfirmed)
@@ -2506,7 +2347,7 @@ fun IosSwipeConfirmBar(
 
     var trackWidthPx by remember { mutableIntStateOf(1) }
     var isDragging by remember { mutableStateOf(false) }
-    val thumbSizeDp = IosRowHeights.Medium
+    val thumbSizeDp = CouiRowHeights.Medium
     val thumbSizePx = with(density) { thumbSizeDp.toPx() }
     val paddingPx = with(density) { 4.dp.toPx() }
     val maxDragPx = (trackWidthPx - thumbSizePx - paddingPx * 2f).coerceAtLeast(1f)
@@ -2514,7 +2355,7 @@ fun IosSwipeConfirmBar(
     val wallSquash = remember { Animatable(0f) }
     val dragProgress = (offsetX.value / maxDragPx).coerceIn(0f, 1f)
     val clampedThreshold = threshold.coerceIn(0.5f, 1f)
-    val shimmerTransition = rememberInfiniteTransition(label = "SwipeConfirmShimmer")
+    val shimmerTransition = rememberInfiniteTransition(label = "CouiSwipeConfirmShimmer")
     val shimmerProgress by shimmerTransition.animateFloat(
         initialValue = -0.35f,
         targetValue = 1.35f,
@@ -2522,13 +2363,13 @@ fun IosSwipeConfirmBar(
             animation = tween(durationMillis = 2200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "SwipeShimmerOffset",
+        label = "CouiSwipeShimmerOffset",
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(IosRowHeights.Large)
+            .height(CouiRowHeights.Large)
             .onSizeChanged { if (it.width > 0) trackWidthPx = it.width }
             .semantics {
                 contentDescription = label
@@ -2540,8 +2381,8 @@ fun IosSwipeConfirmBar(
                 }
             }
             .liquidGlassSurface(
-                shape = IosShapes.Pill,
-                style = LiquidSurfaceStyle.Tinted,
+                shape = CouiShapes.Pill,
+                style = LiquidSurfaceStyle.Regular,
                 tintColor = accentColor,
                 tintAlpha = if (colors.isDark) 0.24f else 0.16f,
                 backdrop = resolvedBackdrop,
@@ -2578,11 +2419,7 @@ fun IosSwipeConfirmBar(
     ) {
         BasicText(
             text = label,
-            style = TextStyle(
-                color = accentColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
+            style = TextStyle(color = accentColor, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
             modifier = Modifier
                 .align(Alignment.Center)
                 .graphicsLayer { alpha = (1f - dragProgress * 1.15f).coerceIn(0f, 1f) },
@@ -2594,14 +2431,14 @@ fun IosSwipeConfirmBar(
                 .size(thumbSizeDp)
                 .liquidGlassSurface(
                     shape = CircleShape,
-                    style = if (isDragging) LiquidSurfaceStyle.Clear else LiquidSurfaceStyle.Frosted,
+                    style = LiquidSurfaceStyle.LiftedLens,
                     tintColor = if (isDragging) accentColor else Color.White,
-                    tintAlpha = if (isDragging) 0.16f else if (colors.isDark) 0.88f else 0.94f,
+                    tintAlpha = if (isDragging) 0.18f else 0.94f,
                     backdrop = combinedThumbBackdrop,
-                    blurDp = if (isDragging) 0.dp else 4.dp,
+                    blurDp = if (isDragging) 0.dp else 3.dp,
                     refractionHeightDp = 8.dp,
                     refractionAmountDp = 18.dp,
-                    chromaticAberration = isDragging,
+                    shadowTintColor = accentColor,
                 )
                 .pointerInput(maxDragPx, clampedThreshold, reducedMotion) {
                     detectHorizontalDragGestures(
@@ -2623,15 +2460,15 @@ fun IosSwipeConfirmBar(
                                 latestConfirm()
                             }
                             scope.launch {
-                                launch { offsetX.animateTo(0f, IosMotion.standardSpring(reducedMotion)) }
-                                launch { wallSquash.animateTo(0f, IosMotion.fluidPressSpring(reducedMotion)) }
+                                launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                                launch { wallSquash.animateTo(0f, AppMotion.fluidPressSpring(reducedMotion)) }
                             }
                         },
                         onDragCancel = {
                             isDragging = false
                             scope.launch {
-                                launch { offsetX.animateTo(0f, IosMotion.standardSpring(reducedMotion)) }
-                                launch { wallSquash.animateTo(0f, IosMotion.fluidPressSpring(reducedMotion)) }
+                                launch { offsetX.animateTo(0f, AppMotion.standardSpring(reducedMotion)) }
+                                launch { wallSquash.animateTo(0f, AppMotion.fluidPressSpring(reducedMotion)) }
                             }
                         },
                     )
@@ -2643,27 +2480,27 @@ fun IosSwipeConfirmBar(
 }
 
 @Composable
-fun <T> IosCountBadge(
+fun <T> CouiCountBadge(
     value: T,
     modifier: Modifier = Modifier,
     content: @Composable (T) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 28.dp, minHeight = 22.dp)
-            .clip(IosShapes.Pill)
-            .background(if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+            .clip(CouiShapes.Pill)
+            .background(colors.container8)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
             targetState = value,
             transitionSpec = {
-                fadeIn(IosMotion.fastFade(reducedMotion)) togetherWith fadeOut(IosMotion.fastExit(reducedMotion))
+                fadeIn(AppMotion.fastFade(reducedMotion)) togetherWith fadeOut(AppMotion.fastExit(reducedMotion))
             },
-            label = "IosCountBadge",
+            label = "CouiCountBadge",
         ) { target ->
             content(target)
         }

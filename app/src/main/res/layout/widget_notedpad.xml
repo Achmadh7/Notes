@@ -32,7 +32,7 @@
             android:layout_height="28dp"
             android:gravity="center"
             android:text="+"
-            android:textColor="#FFE8B824"
+            android:textColor="#FF1A8CFF"
             android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>

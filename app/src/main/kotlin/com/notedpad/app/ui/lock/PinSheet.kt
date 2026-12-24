@@ -1,35 +1,31 @@
 package com.notedpad.app.ui.lock
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,15 +44,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.notedpad.app.ui.components.IosDialogContainer
-import com.notedpad.app.ui.components.IosLiquidToggle
-import com.notedpad.app.ui.components.IosMotion
-import com.notedpad.app.ui.components.IosPillButton
+import com.notedpad.app.ui.components.CouiDialogContainer
+import com.notedpad.app.ui.components.CouiGlassPillButton
+import com.notedpad.app.ui.components.CouiSwitch
 import com.notedpad.app.ui.components.LiquidSurfaceStyle
+import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.theme.AppTheme
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.NotesTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -78,9 +72,9 @@ fun PinDialog(
     getLockoutSeconds: () -> Int = { 0 },
     onDismiss: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
+    val reducedMotion = AppTheme.reducedMotion
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
@@ -165,7 +159,7 @@ fun PinDialog(
         PinPromptMode.REMOVE_LOCK -> "Passcode required to remove lock."
     }
 
-    IosDialogContainer(
+    CouiDialogContainer(
         horizontalPadding = 24.dp,
         scrimMaxAlpha = 0.42f,
         onDismiss = onDismiss,
@@ -179,14 +173,13 @@ fun PinDialog(
             Image(
                 imageVector = NotesIcons.LockClosed,
                 contentDescription = null,
-                colorFilter = ColorFilter.tint(colors.accentGold),
+                colorFilter = ColorFilter.tint(colors.primary),
                 modifier = Modifier.size(30.dp),
             )
             Spacer(modifier = Modifier.height(10.dp))
-            // Title ("Set" -> "Confirm") and subtitle/error cross-fade instead of snapping.
             AnimatedContent(
                 targetState = title,
-                transitionSpec = { IosMotion.glassSwap(reducedMotion) },
+                transitionSpec = { AppMotion.glassSwap(reducedMotion) },
                 label = "PinTitle",
             ) { shownTitle ->
                 BasicText(
@@ -198,7 +191,7 @@ fun PinDialog(
             AnimatedContent(
                 targetState = subtitle to (errorMessage != null),
                 transitionSpec = {
-                    fadeIn(IosMotion.fastFade(reducedMotion)) togetherWith fadeOut(IosMotion.fastExit(reducedMotion))
+                    fadeIn(AppMotion.fastFade(reducedMotion)) togetherWith fadeOut(AppMotion.fastExit(reducedMotion))
                 },
                 label = "PinSubtitle",
             ) { (shownSubtitle, isError) ->
@@ -221,12 +214,12 @@ fun PinDialog(
                     val filled = idx < enteredPin.length
                     val dotScale by animateFloatAsState(
                         targetValue = if (filled) 1.15f else 0.92f,
-                        animationSpec = IosMotion.standardSpring(reducedMotion),
+                        animationSpec = AppMotion.standardSpring(reducedMotion),
                         label = "PinDotScale",
                     )
                     val dotFill by animateColorAsState(
-                        targetValue = if (filled) colors.accentGold else Color.Transparent,
-                        animationSpec = IosMotion.fastColorFade(reducedMotion),
+                        targetValue = if (filled) colors.primary else Color.Transparent,
+                        animationSpec = AppMotion.fastColorFade(reducedMotion),
                         label = "PinDotColor",
                     )
                     Box(
@@ -238,125 +231,125 @@ fun PinDialog(
                                     scaleY = dotScale
                                 }
                             }
-                                    .clip(CircleShape)
-                                    .background(dotFill)
-                                    .border(
-                                        width = 1.6.dp,
-                                        color = if (filled) colors.accentGold else colors.labelSecondary,
-                                        shape = CircleShape,
-                                    ),
-                            )
-                        }
-                    }
-
-                    if (mode == PinPromptMode.SETUP && biometricAvailable) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { enableBiometricChoice = !enableBiometricChoice }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            BasicText(
-                                text = "Use Biometric Unlock",
-                                style = typography.footnote.copy(
-                                    color = colors.labelPrimary,
-                                    fontWeight = FontWeight.Medium,
-                                ),
-                            )
-                            IosLiquidToggle(
-                                checked = enableBiometricChoice,
-                                onCheckedChange = { enableBiometricChoice = it },
-                                contentDescription = "Use Biometric Unlock",
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    val rows = listOf(
-                        listOf('1', '2', '3'),
-                        listOf('4', '5', '6'),
-                        listOf('7', '8', '9'),
-                    )
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                                rows.forEach { rowDigits ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                rowDigits.forEach { digit ->
-                                    KeypadDigitButton(
-                                        digit = digit,
-                                        onClick = { onDigitPressed(digit) },
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val showBioBtn = mode != PinPromptMode.SETUP &&
-                                biometricAvailable &&
-                                biometricEnabled &&
-                                onRequestBiometric != null
-
-                            if (showBioBtn) {
-                                IosPillButton(
-                                    onClick = { onRequestBiometric.invoke() },
-                                    modifier = Modifier.size(68.dp),
-                                    shape = CircleShape,
-                                    style = LiquidSurfaceStyle.Clear,
-                                ) {
-                                    Image(
-                                        imageVector = NotesIcons.FaceIdFingerprint,
-                                        contentDescription = "Biometric Unlock",
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.size(68.dp))
-                            }
-
-                            KeypadDigitButton(
-                                digit = '0',
-                                onClick = { onDigitPressed('0') },
-                            )
-
-                            IosPillButton(
-                                onClick = {
-                                    if (enteredPin.isNotEmpty()) {
-                                        enteredPin = enteredPin.dropLast(1)
-                                    }
-                                },
-                                enabled = enteredPin.isNotEmpty(),
-                                modifier = Modifier.size(68.dp),
+                            .clip(CircleShape)
+                            .background(dotFill)
+                            .border(
+                                width = 1.6.dp,
+                                color = if (filled) colors.primary else colors.labelSecondary,
                                 shape = CircleShape,
-                                style = LiquidSurfaceStyle.Clear,
-                            ) {
-                                Image(
-                                    imageVector = NotesIcons.Backspace,
-                                    contentDescription = "Backspace",
-                                    colorFilter = ColorFilter.tint(colors.labelPrimary),
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
+                            ),
+                    )
+                }
+            }
+
+            if (mode == PinPromptMode.SETUP && biometricAvailable) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { enableBiometricChoice = !enableBiometricChoice }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BasicText(
+                        text = "Use Biometric Unlock",
+                        style = typography.footnote.copy(
+                            color = colors.labelPrimary,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    CouiSwitch(
+                        checked = enableBiometricChoice,
+                        onCheckedChange = { enableBiometricChoice = it },
+                        contentDescription = "Use Biometric Unlock",
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            val rows = listOf(
+                listOf('1', '2', '3'),
+                listOf('4', '5', '6'),
+                listOf('7', '8', '9'),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                rows.forEach { rowDigits ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        rowDigits.forEach { digit ->
+                            KeypadDigitButton(
+                                digit = digit,
+                                onClick = { onDigitPressed(digit) },
+                            )
                         }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    BasicText(
-                        text = "Cancel",
-                        style = typography.headline.copy(color = colors.accentGold),
-                        modifier = Modifier
-                            .clickable(onClick = requestDismiss)
-                            .padding(horizontal = 18.dp, vertical = 6.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val showBioBtn = mode != PinPromptMode.SETUP &&
+                        biometricAvailable &&
+                        biometricEnabled &&
+                        onRequestBiometric != null
+
+                    if (showBioBtn) {
+                        CouiGlassPillButton(
+                            onClick = { onRequestBiometric.invoke() },
+                            modifier = Modifier.size(68.dp),
+                            shape = CircleShape,
+                            style = LiquidSurfaceStyle.Clear,
+                        ) {
+                            Image(
+                                imageVector = NotesIcons.FaceIdFingerprint,
+                                contentDescription = "Biometric Unlock",
+                                colorFilter = ColorFilter.tint(colors.primary),
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(68.dp))
+                    }
+
+                    KeypadDigitButton(
+                        digit = '0',
+                        onClick = { onDigitPressed('0') },
                     )
+
+                    CouiGlassPillButton(
+                        onClick = {
+                            if (enteredPin.isNotEmpty()) {
+                                enteredPin = enteredPin.dropLast(1)
+                            }
+                        },
+                        enabled = enteredPin.isNotEmpty(),
+                        modifier = Modifier.size(68.dp),
+                        shape = CircleShape,
+                        style = LiquidSurfaceStyle.Clear,
+                    ) {
+                        Image(
+                            imageVector = NotesIcons.Backspace,
+                            contentDescription = "Backspace",
+                            colorFilter = ColorFilter.tint(colors.labelPrimary),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            BasicText(
+                text = "Cancel",
+                style = typography.headline.copy(color = colors.primary),
+                modifier = Modifier
+                    .clickable(onClick = requestDismiss)
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
+            )
         }
     }
 }
@@ -366,8 +359,8 @@ private fun KeypadDigitButton(
     digit: Char,
     onClick: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    IosPillButton(
+    val colors = AppTheme.colors
+    CouiGlassPillButton(
         onClick = onClick,
         modifier = Modifier.size(68.dp),
         shape = CircleShape,
@@ -375,7 +368,7 @@ private fun KeypadDigitButton(
     ) {
         BasicText(
             text = digit.toString(),
-            style = NotesTheme.typography.title1.copy(
+            style = AppTheme.typography.title1.copy(
                 color = colors.labelPrimary,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Medium,

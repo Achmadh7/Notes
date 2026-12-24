@@ -49,7 +49,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
-import com.notedpad.app.ui.theme.NotesTheme
+import com.notedpad.app.ui.theme.AppTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,7 +59,11 @@ val LocalNestedLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 val LocalLiquidLightAngle = staticCompositionLocalOf { 45f }
 
-enum class LiquidSurfaceStyle { Clear, Tinted, Frosted }
+/**
+ * Optical material presets combining `ktiays/UiUi` `GlassMaterialProvider` recipes (`Clear`,
+ * `Regular`, `LiftedLens`) and `suqi8/coui` `MaterialBlurDefaults` (`Frosted` for popups/dialogs).
+ */
+enum class LiquidSurfaceStyle { Clear, Regular, LiftedLens, Frosted }
 
 @Composable
 fun currentLiquidBackdrop(explicit: Backdrop? = null): Backdrop =
@@ -140,8 +144,8 @@ fun Modifier.liquidAmbientCanvas(
 ): Modifier = drawBehind {
     drawRect(baseColor)
     if (strength <= 0f) return@drawBehind
-    val topGlow = if (isDark) accentColor.copy(alpha = 0.048f * strength) else Color.White.copy(alpha = 0.55f * strength)
-    val botGlow = if (isDark) Color(0xFF282B36).copy(alpha = 0.15f * strength) else accentColor.copy(alpha = 0.055f * strength)
+    val topGlow = if (isDark) accentColor.copy(alpha = 0.06f * strength) else accentColor.copy(alpha = 0.055f * strength)
+    val botGlow = if (isDark) Color(0xFF1A2234).copy(alpha = 0.14f * strength) else Color.White.copy(alpha = 0.65f * strength)
     val topRadius = (size.maxDimension * 0.65f).coerceAtLeast(1f)
     val botRadius = (size.maxDimension * 0.70f).coerceAtLeast(1f)
     drawRect(
@@ -178,13 +182,14 @@ fun Modifier.liquidGlassSurface(
     useVibrancy: Boolean = true,
     forceDirectionalHighlight: Boolean = false,
     elevatedShadow: Boolean = true,
+    shadowTintColor: Color? = null,
     pressProgress: Float = 0f,
     exportedBackdrop: LayerBackdrop? = null,
     layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
     onDrawSurface: (DrawScope.() -> Unit)? = null,
     onDrawFront: (DrawScope.() -> Unit)? = null,
 ): Modifier {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val density = LocalDensity.current
     val lightAngle = LocalLiquidLightAngle.current
     val isDark = colors.isDark
@@ -192,61 +197,76 @@ fun Modifier.liquidGlassSurface(
 
     val resolvedTintColor = when {
         tintColor != null -> tintColor
-        style == LiquidSurfaceStyle.Clear -> Color.White
-        style == LiquidSurfaceStyle.Frosted -> if (isDark) Color(0xFF1A1A1E) else Color.White
-        else -> colors.groupedCardElevated
+        style == LiquidSurfaceStyle.Clear -> if (isDark) Color.White else Color.White
+        style == LiquidSurfaceStyle.LiftedLens -> if (isDark) Color(0xFF42434A) else Color.White
+        style == LiquidSurfaceStyle.Frosted -> colors.groupedCardElevated
+        else -> if (isDark) Color(0xFF202126) else Color.White
     }
     val resolvedAlpha = tintAlpha ?: tintColor?.alpha?.takeIf { it < 0.999f } ?: when (style) {
-        LiquidSurfaceStyle.Clear -> if (isDark) 0.045f else 0.11f
-        LiquidSurfaceStyle.Tinted -> if (isDark) 0.42f else 0.56f
-        LiquidSurfaceStyle.Frosted -> if (isDark) 0.62f else 0.78f
+        LiquidSurfaceStyle.Clear -> if (isDark) 0.06f else 0.14f
+        LiquidSurfaceStyle.Regular -> if (isDark) 0.44f else 0.56f
+        LiquidSurfaceStyle.LiftedLens -> if (isDark) 0.72f else 0.88f
+        LiquidSurfaceStyle.Frosted -> if (isDark) 0.68f else 0.84f
     }
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        val fallbackAlpha = resolvedAlpha.coerceAtLeast(if (isDark) 0.82f else 0.88f)
+        val fallbackAlpha = resolvedAlpha.coerceAtLeast(if (isDark) 0.84f else 0.90f)
         return this
             .clip(shape)
             .background(resolvedTintColor.copy(alpha = fallbackAlpha))
-            .border(0.75.dp, colors.separator.copy(alpha = 0.50f), shape)
+            .border(0.75.dp, colors.divider.copy(alpha = 0.65f), shape)
     }
 
     val blurPx = with(density) {
         (blurDp ?: explicitBlurDp ?: when (style) {
-            LiquidSurfaceStyle.Clear -> 2.dp
-            LiquidSurfaceStyle.Tinted -> 8.dp
+            LiquidSurfaceStyle.Clear -> 1.5.dp
+            LiquidSurfaceStyle.Regular -> 8.dp
+            LiquidSurfaceStyle.LiftedLens -> 2.dp
             LiquidSurfaceStyle.Frosted -> 18.dp
         }).toPx()
     }
     val refH = with(density) { refractionHeightDp.toPx() }
     val refA = with(density) { refractionAmountDp.toPx() }
     val lensScale = when (style) {
-        LiquidSurfaceStyle.Clear -> 1f + 0.18f * pressProgress
-        LiquidSurfaceStyle.Tinted -> 0.75f + 0.10f * pressProgress
+        LiquidSurfaceStyle.Clear -> 1.05f + 0.18f * pressProgress
+        LiquidSurfaceStyle.Regular -> 0.78f + 0.12f * pressProgress
+        LiquidSurfaceStyle.LiftedLens -> 1.12f + 0.22f * pressProgress
         LiquidSurfaceStyle.Frosted -> 0.85f
     }
-    val useChromatic = chromaticAberration ?: (style != LiquidSurfaceStyle.Tinted)
+    val useChromatic = chromaticAberration ?: (style == LiquidSurfaceStyle.Clear || style == LiquidSurfaceStyle.LiftedLens)
+    val resolvedShadowColor = when {
+        shadowTintColor != null -> shadowTintColor.copy(alpha = if (isDark) 0.28f else 0.16f)
+        style == LiquidSurfaceStyle.LiftedLens -> colors.primary.copy(alpha = if (isDark) 0.26f else 0.16f)
+        isDark -> Color.Black.copy(alpha = 0.34f)
+        else -> Color.Black.copy(alpha = 0.11f)
+    }
 
     return drawBackdrop(
         backdrop = resolvedBackdrop,
         shape = { shape },
         effects = {
             if (useVibrancy) vibrancy()
-            // vibrancy() already applies 1.5f saturation, so keep extra saturation near 1.0f unless overridden.
+            // Calibrated to UiUi GlassMaterialProvider & luminance clamping for dark surfaces.
             when (style) {
                 LiquidSurfaceStyle.Clear -> colorControls(
-                    brightness = brightness ?: if (isDark) 0.03f else -0.02f,
-                    contrast = contrast ?: if (isDark) 1.10f else 1.04f,
-                    saturation = saturation ?: if (useVibrancy) 1.02f else 1.45f,
+                    brightness = brightness ?: if (isDark) 0.02f else -0.01f,
+                    contrast = contrast ?: if (isDark) 1.08f else 1.04f,
+                    saturation = saturation ?: if (useVibrancy) 1.06f else 1.38f,
                 )
-                LiquidSurfaceStyle.Tinted -> colorControls(
-                    brightness = brightness ?: 0f,
-                    contrast = contrast ?: 0.98f,
-                    saturation = saturation ?: if (useVibrancy) 0.90f else 1.25f,
+                LiquidSurfaceStyle.Regular -> colorControls(
+                    brightness = brightness ?: if (isDark) -0.05f else 0.01f,
+                    contrast = contrast ?: if (isDark) 0.94f else 0.99f,
+                    saturation = saturation ?: if (useVibrancy) 0.94f else 1.24f,
+                )
+                LiquidSurfaceStyle.LiftedLens -> colorControls(
+                    brightness = brightness ?: if (isDark) 0.04f else 0.02f,
+                    contrast = contrast ?: 1.06f,
+                    saturation = saturation ?: if (useVibrancy) 1.10f else 1.35f,
                 )
                 LiquidSurfaceStyle.Frosted -> colorControls(
                     brightness = brightness ?: if (isDark) -0.04f else 0.03f,
-                    contrast = contrast ?: 0.88f,
-                    saturation = saturation ?: if (useVibrancy) 0.92f else 1.30f,
+                    contrast = contrast ?: 0.90f,
+                    saturation = saturation ?: if (useVibrancy) 0.92f else 1.28f,
                 )
             }
             if (blurPx > 0f) blur(blurPx, TileMode.Mirror)
@@ -269,7 +289,7 @@ fun Modifier.liquidGlassSurface(
                 Highlight(
                     width = 0.65.dp,
                     blurRadius = 0.5.dp,
-                    alpha = if (isDark) 0.58f else 0.72f,
+                    alpha = if (isDark) 0.54f else 0.72f,
                     style = HighlightStyle.Default(angle = lightAngle),
                 )
             }
@@ -277,8 +297,12 @@ fun Modifier.liquidGlassSurface(
         shadow = if (elevatedShadow) {
             {
                 Shadow(
-                    radius = if (style == LiquidSurfaceStyle.Frosted) 20.dp else 14.dp,
-                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                    radius = when (style) {
+                        LiquidSurfaceStyle.Frosted -> 22.dp
+                        LiquidSurfaceStyle.LiftedLens -> 12.dp
+                        else -> 14.dp
+                    },
+                    color = resolvedShadowColor,
                 )
             }
         } else {
@@ -288,7 +312,7 @@ fun Modifier.liquidGlassSurface(
             {
                 InnerShadow(
                     radius = 8.dp * pressProgress,
-                    alpha = (if (isDark) 0.24f else 0.18f) * pressProgress,
+                    alpha = (if (isDark) 0.24f else 0.16f) * pressProgress,
                 )
             }
         } else {
@@ -304,28 +328,32 @@ fun Modifier.liquidGlassSurface(
     )
 }
 
-/** Shadowless edge blur fade using drawPlainBackdrop and a DstIn alpha mask. */
+/**
+ * COUI 17 condensed-light top/bottom edge fog + progressive blur overlay (`TopAppBarGlow`).
+ * Light stops follow [0, 0.7, 1], dark stops [0, 0.42] against scrolled content.
+ */
 @Composable
-fun Modifier.liquidEdgeFadeBackdrop(
+fun Modifier.couiTopAppBarGlow(
     edgeColor: Color,
     fromBottom: Boolean = false,
-    blurDp: Dp = 10.dp,
+    blurDp: Dp = 12.dp,
     backdrop: Backdrop? = null,
 ): Modifier {
+    val isDark = AppTheme.colors.isDark
     val density = LocalDensity.current
     val resolvedBackdrop = currentLiquidBackdrop(backdrop)
     val tintStops = if (fromBottom) {
-        arrayOf(
-            0f to Color.Transparent,
-            0.48f to edgeColor.copy(alpha = 0.38f),
-            1f to edgeColor.copy(alpha = 0.68f),
-        )
+        if (isDark) {
+            arrayOf(0f to Color.Transparent, 1f to edgeColor.copy(alpha = 0.58f))
+        } else {
+            arrayOf(0f to Color.Transparent, 0.4f to edgeColor.copy(alpha = 0.56f), 1f to edgeColor.copy(alpha = 0.88f))
+        }
     } else {
-        arrayOf(
-            0f to edgeColor.copy(alpha = 0.72f),
-            0.55f to edgeColor.copy(alpha = 0.34f),
-            1f to Color.Transparent,
-        )
+        if (isDark) {
+            arrayOf(0f to edgeColor.copy(alpha = 0.58f), 1f to Color.Transparent)
+        } else {
+            arrayOf(0f to edgeColor.copy(alpha = 0.92f), 0.6f to edgeColor.copy(alpha = 0.62f), 1f to Color.Transparent)
+        }
     }
 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
@@ -343,8 +371,8 @@ fun Modifier.liquidEdgeFadeBackdrop(
     } else {
         arrayOf(
             0f to Color.Black,
-            0.38f to Color.Black.copy(alpha = 0.90f),
-            0.78f to Color.Black.copy(alpha = 0.35f),
+            0.40f to Color.Black.copy(alpha = 0.90f),
+            0.80f to Color.Black.copy(alpha = 0.35f),
             1f to Color.Transparent,
         )
     }

@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -75,58 +74,54 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.repository.SearchFilter
+import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.theme.AppTheme
+import com.notedpad.app.ui.theme.CouiRowHeights
+import com.notedpad.app.ui.theme.CouiShapes
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.NotesTheme
 import kotlinx.coroutines.launch
 
+/** COUI 17 Card (`COUIRoundCorner.Normal.XL` 24dp squircle, flat high-contrast surface). */
 @Composable
-fun IosGroupedCard(
+fun CouiCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(IosShapes.Card)
-            .background(colors.groupedCard)
-            .then(
-                if (colors.isDark) {
-                    Modifier.border(0.5.dp, colors.galleryCardBorder, IosShapes.Card)
-                } else {
-                    Modifier
-                },
-            ),
+            .clip(CouiShapes.Card)
+            .background(colors.groupedCard),
         content = content,
     )
 }
 
 @Composable
-fun TactileKey(
+fun CouiTactileKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     selected: Boolean = false,
-    shape: Shape = IosShapes.Control,
-    accentColor: Color = NotesTheme.colors.accentGold,
+    shape: Shape = CouiShapes.Control,
+    accentColor: Color = AppTheme.colors.primary,
     hapticOnPress: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val haptic = LocalHapticFeedback.current
     val fillColor = when {
-        selected -> accentColor.copy(alpha = if (colors.isDark) 0.30f else 0.20f)
-        colors.isDark -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.06f)
+        selected -> accentColor
+        else -> colors.secondaryButton
     }
-    val borderColor = if (selected) accentColor.copy(alpha = 0.65f) else colors.separator.copy(alpha = 0.45f)
+    val borderColor = if (selected) accentColor.copy(alpha = 0.6f) else Color.Transparent
 
     Box(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.42f }
             .clip(shape)
             .background(fillColor)
-            .border(width = 0.75.dp, color = borderColor, shape = shape)
+            .then(if (selected) Modifier.border(0.75.dp, borderColor, shape) else Modifier)
             .clickable(enabled = enabled) {
                 if (hapticOnPress) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -143,7 +138,7 @@ fun TactileKey(
 }
 
 @Composable
-fun IosHairlineDivider(
+fun CouiHairlineDivider(
     modifier: Modifier = Modifier,
     startInset: Dp = 16.dp,
     endInset: Dp = 0.dp,
@@ -152,21 +147,21 @@ fun IosHairlineDivider(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = startInset, end = endInset)
-            .height(0.5.dp)
-            .background(NotesTheme.colors.separator.copy(alpha = 0.42f)),
+            .height(0.6.dp)
+            .background(AppTheme.colors.divider.copy(alpha = 0.72f)),
     )
 }
 
 fun buildSearchLayerOptions(
     activeFilter: SearchFilter,
     onSelect: (SearchFilter) -> Unit,
-): List<IosSearchLayerOption> = SearchFilter.entries.map { filter ->
+): List<CouiSearchLayerOption> = SearchFilter.entries.map { filter ->
     val icon = when (filter) {
         SearchFilter.ALL -> NotesIcons.ListView
         SearchFilter.PINNED -> NotesIcons.Pin
         SearchFilter.CHECKLISTS -> NotesIcons.Checklist
     }
-    IosSearchLayerOption(
+    CouiSearchLayerOption(
         key = filter.name,
         label = filter.label,
         icon = icon,
@@ -177,7 +172,7 @@ fun buildSearchLayerOptions(
 }
 
 @Composable
-fun IosSearchPillContent(
+fun CouiSearchPillContent(
     query: String,
     isActive: Boolean,
     onQueryChange: (String) -> Unit,
@@ -185,8 +180,8 @@ fun IosSearchPillContent(
     onCancel: () -> Unit,
     placeholder: String = "Search",
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -224,17 +219,17 @@ fun IosSearchPillContent(
         )
         Spacer(modifier = Modifier.width(8.dp))
 
-        val pillReducedMotion = NotesTheme.reducedMotion
+        val pillReducedMotion = AppTheme.reducedMotion
         AnimatedContent(
             targetState = isActive,
             transitionSpec = {
-                fadeIn(IosMotion.fastFade(pillReducedMotion)) togetherWith fadeOut(IosMotion.fastExit(pillReducedMotion))
+                fadeIn(AppMotion.fastFade(pillReducedMotion)) togetherWith fadeOut(AppMotion.fastExit(pillReducedMotion))
             },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
             contentAlignment = Alignment.CenterStart,
-            label = "SearchPillField",
+            label = "CouiSearchPillField",
         ) { active ->
             if (active) {
                 BasicTextField(
@@ -242,7 +237,7 @@ fun IosSearchPillContent(
                     onValueChange = onQueryChange,
                     singleLine = true,
                     textStyle = typography.callout.copy(color = colors.labelPrimary),
-                    cursorBrush = SolidColor(colors.accentGold),
+                    cursorBrush = SolidColor(colors.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {}),
                     modifier = Modifier
@@ -282,8 +277,8 @@ fun IosSearchPillContent(
 
         AnimatedVisibility(
             visible = isActive,
-            enter = IosMotion.popEnter(pillReducedMotion),
-            exit = IosMotion.popExit(pillReducedMotion),
+            enter = AppMotion.popEnter(pillReducedMotion),
+            exit = AppMotion.popExit(pillReducedMotion),
         ) {
             Box(
                 modifier = Modifier
@@ -307,7 +302,7 @@ fun IosSearchPillContent(
 }
 
 @Stable
-class IosOverlayController {
+class CouiOverlayController {
     private val entries = mutableStateListOf<Pair<Any, @Composable () -> Unit>>()
 
     fun show(key: Any, content: @Composable () -> Unit) {
@@ -325,23 +320,23 @@ class IosOverlayController {
     }
 }
 
-val LocalAppOverlayHost = staticCompositionLocalOf<IosOverlayController?> { null }
+val LocalAppOverlayHost = staticCompositionLocalOf<CouiOverlayController?> { null }
 
 @Composable
-fun IosDialogContainer(
-    horizontalPadding: Dp = 28.dp,
-    scrimMaxAlpha: Float = 0.45f,
+fun CouiDialogContainer(
+    horizontalPadding: Dp = 24.dp,
+    scrimMaxAlpha: Float = 0.42f,
     cardColor: Color? = null,
     cardTintAlpha: Float? = null,
     cardBlurDp: Dp? = null,
-    cardShape: CornerBasedShape = IosShapes.Dialog,
+    cardShape: Shape = CouiShapes.Dialog,
     backdropBrightness: Float? = null,
     backdropContrast: Float? = null,
     backdropSaturation: Float? = null,
     onDismiss: () -> Unit,
     content: @Composable (requestDismiss: () -> Unit) -> Unit,
 ) {
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val scope = rememberCoroutineScope()
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     val latestContent by rememberUpdatedState(content)
@@ -349,14 +344,14 @@ fun IosDialogContainer(
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        progressAnim.animateTo(1f, IosMotion.standardSpring(reducedMotion))
+        progressAnim.animateTo(1f, AppMotion.standardSpring(reducedMotion))
     }
 
     fun requestDismiss() {
         if (isClosing) return
         isClosing = true
         scope.launch {
-            progressAnim.animateTo(0f, IosMotion.fastExit(reducedMotion))
+            progressAnim.animateTo(0f, AppMotion.fastExit(reducedMotion))
             latestOnDismiss()
         }
     }
@@ -367,7 +362,7 @@ fun IosDialogContainer(
         val entryKey = remember { Any() }
         val latestOverlay by rememberUpdatedState<@Composable () -> Unit> {
             BackHandler(enabled = !isClosing) { requestDismiss() }
-            IosDialogOverlayContent(
+            CouiDialogOverlayContent(
                 alpha = progressAnim.value.coerceIn(0f, 1f),
                 reducedMotion = reducedMotion,
                 horizontalPadding = horizontalPadding,
@@ -393,7 +388,7 @@ fun IosDialogContainer(
             onDismissRequest = ::requestDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            IosDialogOverlayContent(
+            CouiDialogOverlayContent(
                 alpha = progressAnim.value.coerceIn(0f, 1f),
                 reducedMotion = reducedMotion,
                 horizontalPadding = horizontalPadding,
@@ -414,7 +409,7 @@ fun IosDialogContainer(
 }
 
 @Composable
-private fun IosDialogOverlayContent(
+private fun CouiDialogOverlayContent(
     alpha: Float,
     reducedMotion: Boolean,
     horizontalPadding: Dp,
@@ -422,7 +417,7 @@ private fun IosDialogOverlayContent(
     cardColor: Color?,
     cardTintAlpha: Float?,
     cardBlurDp: Dp?,
-    cardShape: CornerBasedShape,
+    cardShape: Shape,
     backdropBrightness: Float?,
     backdropContrast: Float?,
     backdropSaturation: Float?,
@@ -430,7 +425,7 @@ private fun IosDialogOverlayContent(
     onDismiss: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     val scale = if (reducedMotion) 1f else 0.94f + 0.06f * alpha
     Box(
         modifier = Modifier
@@ -444,7 +439,7 @@ private fun IosDialogOverlayContent(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        IosSurfaceCard(
+        CouiGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPadding, vertical = 16.dp)
@@ -460,10 +455,10 @@ private fun IosDialogOverlayContent(
                     onClick = {},
                 ),
             shape = cardShape,
-            style = if (cardColor != null) LiquidSurfaceStyle.Tinted else LiquidSurfaceStyle.Frosted,
-            backgroundColor = cardColor,
+            style = LiquidSurfaceStyle.Frosted,
+            backgroundColor = cardColor ?: colors.groupedCardElevated,
             blurDp = cardBlurDp ?: 18.dp,
-            tintAlpha = cardTintAlpha ?: if (colors.isDark) 0.62f else 0.78f,
+            tintAlpha = cardTintAlpha ?: if (colors.isDark) 0.78f else 0.88f,
             backdrop = backdrop,
             provideNestedGlass = true,
             brightness = backdropBrightness,
@@ -475,7 +470,7 @@ private fun IosDialogOverlayContent(
 }
 
 @Composable
-fun IosTextInputDialog(
+fun CouiTextInputDialog(
     title: String,
     subtitle: String? = null,
     initialValue: String = "",
@@ -484,8 +479,8 @@ fun IosTextInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     var text by remember(initialValue) { mutableStateOf(initialValue) }
     val focusRequester = remember { FocusRequester() }
 
@@ -494,17 +489,14 @@ fun IosTextInputDialog(
         runCatching { focusRequester.requestFocus() }
     }
 
-    IosDialogContainer(
-        horizontalPadding = 28.dp,
-        onDismiss = onDismiss,
-    ) { dismiss ->
+    CouiDialogContainer(onDismiss = onDismiss) { dismiss ->
         Column(
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 23.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(
                 text = title,
-                style = typography.headline.copy(color = colors.labelPrimary),
+                style = typography.headlineS.copy(color = colors.labelPrimary),
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -514,11 +506,11 @@ fun IosTextInputDialog(
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
-            IosTextInput(
+            CouiTextInput(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = placeholder,
-                accentColor = colors.accentGold,
+                accentColor = colors.primary,
                 focusRequester = focusRequester,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
@@ -535,22 +527,19 @@ fun IosTextInputDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TactileKey(
+                CouiTactileKey(
                     onClick = dismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Cancel",
-                        style = typography.headline.copy(
-                            color = colors.labelPrimary,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = typography.buttonM.copy(color = colors.labelPrimary),
                     )
                 }
-                TactileKey(
+                CouiTactileKey(
                     onClick = {
                         if (text.isNotBlank()) {
                             onConfirm(text.trim())
@@ -561,15 +550,12 @@ fun IosTextInputDialog(
                     selected = true,
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = confirmLabel,
-                        style = typography.headline.copy(
-                            color = if (colors.isDark) Color.White else Color.Black,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        style = typography.buttonM.copy(color = colors.onPrimary, fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
@@ -578,26 +564,23 @@ fun IosTextInputDialog(
 }
 
 @Composable
-fun IosConfirmDialog(
+fun CouiConfirmDialog(
     title: String,
     message: String? = null,
     confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
-    IosDialogContainer(
-        horizontalPadding = 28.dp,
-        onDismiss = onDismiss,
-    ) { dismiss ->
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
+    CouiDialogContainer(onDismiss = onDismiss) { dismiss ->
         Column(
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 23.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(
                 text = title,
-                style = typography.headline.copy(color = colors.labelPrimary),
+                style = typography.headlineS.copy(color = colors.labelPrimary),
             )
             if (!message.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -611,37 +594,31 @@ fun IosConfirmDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TactileKey(
+                CouiTactileKey(
                     onClick = dismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Cancel",
-                        style = typography.headline.copy(
-                            color = colors.labelPrimary,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        style = typography.buttonM.copy(color = colors.labelPrimary),
                     )
                 }
-                TactileKey(
+                CouiTactileKey(
                     onClick = {
                         onConfirm()
                         dismiss()
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = confirmLabel,
-                        style = typography.headline.copy(
-                            color = colors.destructiveRed,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
+                        style = typography.buttonM.copy(color = colors.destructiveRed, fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
@@ -656,17 +633,14 @@ fun MoveFolderDialog(
     onDismiss: () -> Unit,
     onSelectFolder: (Folder) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
 
-    IosDialogContainer(
-        horizontalPadding = 28.dp,
-        onDismiss = onDismiss,
-    ) { dismiss ->
+    CouiDialogContainer(onDismiss = onDismiss) { dismiss ->
         Column(modifier = Modifier.padding(vertical = 16.dp)) {
             BasicText(
                 text = "Move to Folder",
-                style = typography.headline.copy(color = colors.labelPrimary),
+                style = typography.headlineS.copy(color = colors.labelPrimary),
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -685,9 +659,7 @@ fun MoveFolderDialog(
                     Image(
                         imageVector = NotesIcons.Folder,
                         contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            if (isCurrent) colors.labelSecondary else colors.accentGold,
-                        ),
+                        colorFilter = ColorFilter.tint(if (isCurrent) colors.labelSecondary else colors.primary),
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -708,7 +680,7 @@ fun MoveFolderDialog(
                     }
                 }
                 if (idx < folders.lastIndex) {
-                    IosHairlineDivider(startInset = 52.dp)
+                    CouiHairlineDivider(startInset = 52.dp)
                 }
             }
         }

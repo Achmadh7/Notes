@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.local.SqliteNotesStorage
 import com.notedpad.app.data.repository.NotesRepository
@@ -22,7 +23,7 @@ import com.notedpad.app.data.security.NoteLockManager
 import com.notedpad.app.data.security.SharedPreferencesPasscodeStore
 import com.notedpad.app.ui.AppLaunchAction
 import com.notedpad.app.ui.NotedpadApp
-import com.notedpad.app.ui.theme.NotedpadTheme
+import com.notedpad.app.ui.theme.CouiUiTheme
 import com.notedpad.app.ui.widget.NotedpadWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -65,7 +66,8 @@ class MainActivity : ComponentActivity() {
             val repo = remember { repository }
             val lockMgr = remember { lockManager }
             val prefs = remember { appPreferences }
-            NotedpadTheme(darkTheme = isDark) {
+            val settings by prefs.settings.collectAsStateWithLifecycle()
+            CouiUiTheme(darkTheme = isDark, accentPreset = settings.accentPreset) {
                 NotedpadApp(
                     repository = repo,
                     lockManager = lockMgr,

@@ -40,22 +40,22 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.data.repository.NotesRepository
 import com.notedpad.app.data.security.NoteLockManager
-import com.notedpad.app.ui.components.IosMotion
-import com.notedpad.app.ui.components.IosOverlayController
-import com.notedpad.app.ui.components.IosToastHost
+import com.notedpad.app.ui.components.CouiOverlayController
+import com.notedpad.app.ui.components.CouiToastHost
 import com.notedpad.app.ui.components.LocalAppAnimatedVisibility
 import com.notedpad.app.ui.components.LocalAppOverlayHost
 import com.notedpad.app.ui.components.LocalAppSharedTransition
 import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.ProvideLiquidLightAngle
-import com.notedpad.app.ui.components.rememberIosToastController
+import com.notedpad.app.ui.components.rememberCouiToastController
 import com.notedpad.app.ui.editor.NoteEditorScreen
 import com.notedpad.app.ui.editor.NoteEditorViewModel
 import com.notedpad.app.ui.folders.FoldersScreen
 import com.notedpad.app.ui.folders.FoldersViewModel
 import com.notedpad.app.ui.notes.NotesListScreen
 import com.notedpad.app.ui.notes.NotesListViewModel
-import com.notedpad.app.ui.theme.NotesTheme
+import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.theme.AppTheme
 
 private object Routes {
     const val FOLDERS = "folders"
@@ -88,7 +88,7 @@ fun NotedpadApp(
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     LaunchedEffect(launchAction) {
         val action = launchAction ?: return@LaunchedEffect
         repository.awaitLoaded()
@@ -147,13 +147,13 @@ fun NotedpadApp(
         }
         onLaunchActionConsumed()
     }
-    val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = IosMotion.EaseOut)
-    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 150, easing = IosMotion.EaseOut)
-    val pushSlide = if (reducedMotion) tween<IntOffset>(durationMillis = 120) else spring(dampingRatio = 1.0f, stiffness = 440f)
-    val pushDim = tween<Float>(durationMillis = 250, easing = IosMotion.EaseOut)
-    val overlayController = remember { IosOverlayController() }
-    val toastController = rememberIosToastController()
-    val colors = NotesTheme.colors
+    val enterFade = tween<Float>(durationMillis = if (reducedMotion) 100 else 180, easing = AppMotion.COUIInEase)
+    val exitFade = tween<Float>(durationMillis = if (reducedMotion) 80 else 150, easing = AppMotion.COUIMoveEase)
+    val pushSlide = if (reducedMotion) tween<IntOffset>(durationMillis = 120) else AppMotion.folmeSpring(damping = 1.0f, response = 0.30f)
+    val pushDim = tween<Float>(durationMillis = 250, easing = AppMotion.COUIMoveEase)
+    val overlayController = remember { CouiOverlayController() }
+    val toastController = rememberCouiToastController()
+    val colors = AppTheme.colors
     val rootBg = colors.groupedBackground
     val rootBackdrop = rememberLayerBackdrop {
         drawRect(rootBg)
@@ -316,10 +316,10 @@ fun NotedpadApp(
                 }
             overlayController.RenderAll()
             }
-            IosToastHost(
+            CouiToastHost(
                 controller = toastController,
                 fromTop = true,
-                accentColor = colors.accentGold,
+                accentColor = colors.primary,
                 backdrop = rootBackdrop,
                 modifier = Modifier
                     .align(Alignment.TopCenter)

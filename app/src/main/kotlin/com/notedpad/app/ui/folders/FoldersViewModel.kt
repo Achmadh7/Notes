@@ -237,6 +237,10 @@ class FoldersViewModel(
         appPreferences?.setGroupByDate(enabled)
     }
 
+    fun setAccentPreset(preset: com.notedpad.app.data.local.AccentPreset) {
+        appPreferences?.setAccentPreset(preset)
+    }
+
     fun clearPasscode() {
         lockManager.clearPasscode()
     }

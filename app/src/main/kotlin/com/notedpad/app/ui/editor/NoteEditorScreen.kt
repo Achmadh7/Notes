@@ -147,23 +147,23 @@ import com.notedpad.app.data.model.PaperStyle
 import com.notedpad.app.data.model.SpanType
 import com.notedpad.app.data.model.WebLinkParser
 import com.notedpad.app.ui.components.DateFormatting
-import com.notedpad.app.ui.components.IosButtonGroup
-import com.notedpad.app.ui.components.IosButtonGroupItem
-import com.notedpad.app.ui.components.IosButtonGroupSeparator
-import com.notedpad.app.ui.components.IosCheckbox
-import com.notedpad.app.ui.components.IosCheckboxShape
-import com.notedpad.app.ui.components.IosContextMenu
-import com.notedpad.app.ui.components.IosHairlineDivider
-import com.notedpad.app.ui.components.IosMenuRow
-import com.notedpad.app.ui.components.IosMotion
-import com.notedpad.app.ui.components.IosPillButton
-import com.notedpad.app.ui.components.IosPlainPanel
-import com.notedpad.app.ui.components.IosRowHeights
-import com.notedpad.app.ui.components.IosSegmentedTabs
-import com.notedpad.app.ui.components.IosShapes
-import com.notedpad.app.ui.components.IosSurfaceCard
-import com.notedpad.app.ui.components.IosTextInput
-import com.notedpad.app.ui.components.IosToastKind
+import com.notedpad.app.ui.components.CouiGlassButtonGroup
+import com.notedpad.app.ui.components.CouiGlassButtonGroupItem
+import com.notedpad.app.ui.components.CouiGlassButtonGroupSeparator
+import com.notedpad.app.ui.components.CouiCheckbox
+import com.notedpad.app.ui.components.CouiCheckboxShape
+import com.notedpad.app.ui.components.CouiContextMenu
+import com.notedpad.app.ui.components.CouiHairlineDivider
+import com.notedpad.app.ui.components.CouiMenuRow
+import com.notedpad.app.ui.theme.AppMotion
+import com.notedpad.app.ui.components.CouiGlassPillButton
+import com.notedpad.app.ui.components.CouiPlainPanel
+import com.notedpad.app.ui.theme.CouiRowHeights
+import com.notedpad.app.ui.components.CouiSegmentedTabs
+import com.notedpad.app.ui.theme.CouiShapes
+import com.notedpad.app.ui.components.CouiGlassCard
+import com.notedpad.app.ui.components.CouiTextInput
+import com.notedpad.app.ui.components.CouiToastKind
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.LocalAppSharedTransition
@@ -171,19 +171,19 @@ import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.LocalLiquidBackdrop
 import com.notedpad.app.ui.components.LiquidSurfaceStyle
 import com.notedpad.app.ui.components.MoveFolderDialog
-import com.notedpad.app.ui.components.iosAboveSharedMorph
-import com.notedpad.app.ui.components.iosSharedBounds
+import com.notedpad.app.ui.components.appAboveSharedMorph
+import com.notedpad.app.ui.components.appSharedBounds
 import com.notedpad.app.ui.components.liquidAmbientCanvas
-import com.notedpad.app.ui.components.liquidEdgeFadeBackdrop
+import com.notedpad.app.ui.components.couiTopAppBarGlow
 import com.notedpad.app.ui.components.liquidGlassSurface
-import com.notedpad.app.ui.components.rememberIosToastController
+import com.notedpad.app.ui.components.rememberCouiToastController
 import com.notedpad.app.ui.lock.BiometricUnlockHelper
 import com.notedpad.app.ui.lock.PinDialog
 import com.notedpad.app.ui.lock.PinPromptMode
 import com.notedpad.app.ui.notes.shareMarkdown
-import com.notedpad.app.ui.theme.NotesColors
+import com.notedpad.app.ui.theme.CouiColors
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.NotesTheme
+import com.notedpad.app.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
 private sealed interface SketchMorphSession {
@@ -208,14 +208,14 @@ fun NoteEditorScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val note = state.note
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
 
-    val toastController = LocalAppToastController.current ?: rememberIosToastController()
+    val toastController = LocalAppToastController.current ?: rememberCouiToastController()
     val listState = rememberLazyListState()
     val focusRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
     val findFocusRequester = remember { FocusRequester() }
@@ -454,14 +454,14 @@ fun NoteEditorScreen(
             .fillMaxSize()
             .background(screenBg),
     ) {
-        val sketchReducedMotion = NotesTheme.reducedMotion
+        val sketchReducedMotion = AppTheme.reducedMotion
         SharedTransitionLayout {
             CompositionLocalProvider(LocalAppSharedTransition provides this@SharedTransitionLayout) {
         AnimatedContent(
             targetState = sketchSession,
             transitionSpec = {
-                fadeIn(IosMotion.fastFade(sketchReducedMotion)) togetherWith
-                    fadeOut(IosMotion.fastExit(sketchReducedMotion))
+                fadeIn(AppMotion.fastFade(sketchReducedMotion)) togetherWith
+                    fadeOut(AppMotion.fastExit(sketchReducedMotion))
             },
             label = "SketchOverlayFade",
         ) { activeSketch ->
@@ -470,11 +470,11 @@ fun NoteEditorScreen(
                 val initialStrokes = (activeSketch as? SketchMorphSession.Edit)?.block?.strokes.orEmpty()
                 NoteSketchOverlay(
                     initialStrokes = initialStrokes,
-                    morphModifier = Modifier.iosSharedBounds(
+                    morphModifier = Modifier.appSharedBounds(
                         key = activeSketch.morphKey,
                         animatedVisibilityScope = sketchVisScope,
                     ),
-                    chromeModifier = Modifier.iosAboveSharedMorph(animatedVisibilityScope = sketchVisScope),
+                    chromeModifier = Modifier.appAboveSharedMorph(animatedVisibilityScope = sketchVisScope),
                     onDismiss = { sketchSession = null },
                     onSave = { updatedStrokes ->
                         when (activeSketch) {
@@ -502,12 +502,12 @@ fun NoteEditorScreen(
                 state.isFindActive -> 124.dp
                 else -> 68.dp
             },
-            animationSpec = IosMotion.standardSpring(NotesTheme.reducedMotion),
+            animationSpec = AppMotion.standardSpring(AppTheme.reducedMotion),
             label = "EditorFindInset",
         )
         // One shared surface for both states, so unlocking cross-fades the content inside it
         // (lock screen settles back, the note rises in) instead of swapping the whole page.
-        val lockSwapReducedMotion = NotesTheme.reducedMotion
+        val lockSwapReducedMotion = AppTheme.reducedMotion
         CompositionLocalProvider(LocalLiquidBackdrop provides null) {
         Box(
             modifier = Modifier
@@ -515,7 +515,7 @@ fun NoteEditorScreen(
                 .layerBackdrop(screenBackdrop)
                 .liquidAmbientCanvas(
                     baseColor = screenBg,
-                    accentColor = colors.accentGold,
+                    accentColor = colors.primary,
                     isDark = colors.isDark,
                     strength = 0.60f,
                 ),
@@ -524,10 +524,10 @@ fun NoteEditorScreen(
             targetState = note.isLocked && !state.isUnlocked,
             transitionSpec = {
                 if (lockSwapReducedMotion) {
-                    fadeIn(IosMotion.fastFade(true)) togetherWith fadeOut(IosMotion.fastExit(true))
+                    fadeIn(AppMotion.fastFade(true)) togetherWith fadeOut(AppMotion.fastExit(true))
                 } else {
-                    (fadeIn(IosMotion.fastFade(false)) + scaleIn(IosMotion.standardSpring(false), initialScale = 0.96f)) togetherWith
-                        (fadeOut(IosMotion.fastExit(false)) + scaleOut(IosMotion.fastExit(false), targetScale = 1.04f))
+                    (fadeIn(AppMotion.fastFade(false)) + scaleIn(AppMotion.standardSpring(false), initialScale = 0.96f)) togetherWith
+                        (fadeOut(AppMotion.fastExit(false)) + scaleOut(AppMotion.fastExit(false), targetScale = 1.04f))
                 }
             },
             label = "EditorLockSwap",
@@ -544,7 +544,7 @@ fun NoteEditorScreen(
                 Image(
                     imageVector = NotesIcons.LockClosed,
                     contentDescription = "Locked Note",
-                    colorFilter = ColorFilter.tint(colors.accentGold),
+                    colorFilter = ColorFilter.tint(colors.primary),
                     modifier = Modifier.size(54.dp),
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -560,11 +560,11 @@ fun NoteEditorScreen(
                     style = typography.subheadline.copy(color = colors.labelSecondary),
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { triggerUnlockPrompt() },
                     modifier = Modifier.height(46.dp),
                     shape = RoundedCornerShape(50),
-                    containerColor = colors.accentGold.copy(alpha = if (colors.isDark) 0.36f else 0.24f),
+                    containerColor = colors.primary.copy(alpha = if (colors.isDark) 0.36f else 0.24f),
                 ) {
                     BasicText(
                         text = "View Note",
@@ -670,7 +670,7 @@ fun NoteEditorScreen(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
                         },
-                        sketchModifier = Modifier.iosSharedBounds(
+                        sketchModifier = Modifier.appSharedBounds(
                             key = "sketch_morph_${block.id}",
                             animatedVisibilityScope = sketchVisScope,
                         ),
@@ -707,7 +707,7 @@ fun NoteEditorScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
@@ -718,8 +718,8 @@ fun NoteEditorScreen(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .padding(end = 10.dp)
-                    .height(IosRowHeights.Medium),
-                shape = IosShapes.Pill,
+                    .height(CouiRowHeights.Medium),
+                shape = CouiShapes.Pill,
             ) {
                 Row(
                     modifier = Modifier.padding(start = 10.dp, end = 14.dp),
@@ -728,13 +728,13 @@ fun NoteEditorScreen(
                     Image(
                         imageVector = NotesIcons.ChevronLeft,
                         contentDescription = "Back",
-                        colorFilter = ColorFilter.tint(colors.accentGold),
+                        colorFilter = ColorFilter.tint(colors.primary),
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     BasicText(
                         text = state.folderName,
-                        style = typography.headline.copy(color = colors.accentGold),
+                        style = typography.headline.copy(color = colors.primary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -743,27 +743,27 @@ fun NoteEditorScreen(
 
             // Liquid Glass Button row: gaps live inside AnimatedVisibility so siblings never jump on frame 1.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val topReducedMotion = NotesTheme.reducedMotion
+                val topReducedMotion = AppTheme.reducedMotion
                 val topEnter = if (topReducedMotion) {
-                    fadeIn(IosMotion.fastFade(true))
+                    fadeIn(AppMotion.fastFade(true))
                 } else {
-                    expandHorizontally(tween(220, easing = IosMotion.EaseOut), expandFrom = Alignment.End) +
-                        fadeIn(tween(180, easing = IosMotion.EaseOut)) +
-                        scaleIn(tween(220, easing = IosMotion.EaseOut), initialScale = 0.92f)
+                    expandHorizontally(tween(220, easing = AppMotion.COUIMoveEase), expandFrom = Alignment.End) +
+                        fadeIn(tween(180, easing = AppMotion.COUIMoveEase)) +
+                        scaleIn(tween(220, easing = AppMotion.COUIMoveEase), initialScale = 0.92f)
                 }
                 val topExit = if (topReducedMotion) {
-                    fadeOut(IosMotion.fastExit(true))
+                    fadeOut(AppMotion.fastExit(true))
                 } else {
-                    shrinkHorizontally(tween(160, easing = IosMotion.EaseOut), shrinkTowards = Alignment.End) +
-                        fadeOut(tween(140, easing = IosMotion.EaseOut)) +
-                        scaleOut(tween(160, easing = IosMotion.EaseOut), targetScale = 0.92f)
+                    shrinkHorizontally(tween(160, easing = AppMotion.COUIMoveEase), shrinkTowards = Alignment.End) +
+                        fadeOut(tween(140, easing = AppMotion.COUIMoveEase)) +
+                        scaleOut(tween(160, easing = AppMotion.COUIMoveEase), targetScale = 0.92f)
                 }
                 AnimatedVisibility(
                     visible = note.isLocked && state.isUnlocked,
                     enter = topEnter,
                     exit = topExit,
                 ) {
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             isEditingText = false
                             showFormatSheet = false
@@ -773,13 +773,13 @@ fun NoteEditorScreen(
                         },
                         modifier = Modifier
                             .padding(end = 10.dp)
-                            .size(IosRowHeights.Medium),
+                            .size(CouiRowHeights.Medium),
                         shape = CircleShape,
                     ) {
                         Image(
                             imageVector = NotesIcons.LockOpen,
                             contentDescription = "Lock Now",
-                            colorFilter = ColorFilter.tint(colors.accentGold),
+                            colorFilter = ColorFilter.tint(colors.primary),
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -790,15 +790,15 @@ fun NoteEditorScreen(
                     enter = topEnter,
                     exit = topExit,
                 ) {
-                    // Two separate Buttons; a disabled one dims to 45% (IosPillButton's disabled alpha).
+                    // Two separate Buttons; a disabled one dims to 45% (CouiGlassPillButton's disabled alpha).
                     Row(
                         modifier = Modifier.padding(end = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        IosPillButton(
+                        CouiGlassPillButton(
                             onClick = { viewModel.undo() },
                             enabled = state.canUndo,
-                            modifier = Modifier.size(IosRowHeights.Medium),
+                            modifier = Modifier.size(CouiRowHeights.Medium),
                             shape = CircleShape,
                         ) {
                             Image(
@@ -808,10 +808,10 @@ fun NoteEditorScreen(
                                 modifier = Modifier.size(19.dp),
                             )
                         }
-                        IosPillButton(
+                        CouiGlassPillButton(
                             onClick = { viewModel.redo() },
                             enabled = state.canRedo,
-                            modifier = Modifier.size(IosRowHeights.Medium),
+                            modifier = Modifier.size(CouiRowHeights.Medium),
                             shape = CircleShape,
                         ) {
                             Image(
@@ -828,25 +828,25 @@ fun NoteEditorScreen(
                     var moreMenuAnchor by remember { mutableStateOf<Rect?>(null) }
                     Box(modifier = Modifier.onGloballyPositioned { moreMenuAnchor = it.boundsInRoot() }) {
                         // Keep the trigger visible so GlassDropdownMenu visibly swells out of it on a neck.
-                        IosPillButton(
+                        CouiGlassPillButton(
                             onClick = { showMoreMenu = !showMoreMenu },
-                            modifier = Modifier.size(IosRowHeights.Medium),
+                            modifier = Modifier.size(CouiRowHeights.Medium),
                             shape = CircleShape,
                         ) {
                             Image(
                                 imageVector = NotesIcons.EllipsisCircle,
                                 contentDescription = "More Actions",
-                                colorFilter = ColorFilter.tint(colors.accentGold),
+                                colorFilter = ColorFilter.tint(colors.primary),
                                 modifier = Modifier.size(21.dp),
                             )
                         }
 
-                        IosContextMenu(
+                        CouiContextMenu(
                             expanded = showMoreMenu,
                             onDismissRequest = { showMoreMenu = false },
                             anchorBounds = moreMenuAnchor,
                         ) {
-                            IosMenuRow(
+                            CouiMenuRow(
                                 staggerIndex = 0,
                                 onClick = {
                                     showMoreMenu = false
@@ -866,8 +866,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 1,
                                 onClick = {
                                     viewModel.togglePin()
@@ -889,7 +889,7 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+                            CouiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
                             BasicText(
                                 text = "LINES & GRIDS",
                                 style = typography.caption.copy(color = colors.labelSecondary),
@@ -897,16 +897,16 @@ fun NoteEditorScreen(
                             )
                             Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                                 val styles = PaperStyle.entries
-                                IosSegmentedTabs(
+                                CouiSegmentedTabs(
                                     items = styles,
                                     selectedIndex = styles.indexOf(note.paperStyle),
                                     onSelect = { idx -> viewModel.setPaperStyle(styles[idx]) },
                                     labelOf = { it.label },
                                 )
                             }
-                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+                            CouiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
                             if (note.hasChecklist()) {
-                                IosMenuRow(
+                                CouiMenuRow(
                                     staggerIndex = 2,
                                     onClick = {
                                         viewModel.sortCheckedItemsToBottom()
@@ -926,9 +926,9 @@ fun NoteEditorScreen(
                                         style = typography.callout.copy(color = colors.labelPrimary),
                                     )
                                 }
-                                IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                                 if (note.hasCheckedItems()) {
-                                    IosMenuRow(
+                                    CouiMenuRow(
                                         staggerIndex = 2,
                                         onClick = {
                                             viewModel.uncheckAllChecklists()
@@ -948,8 +948,8 @@ fun NoteEditorScreen(
                                             style = typography.callout.copy(color = colors.labelPrimary),
                                         )
                                     }
-                                    IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                                    IosMenuRow(
+                                    CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                    CouiMenuRow(
                                         staggerIndex = 2,
                                         onClick = {
                                             viewModel.deleteCheckedItems()
@@ -969,10 +969,10 @@ fun NoteEditorScreen(
                                             style = typography.callout.copy(color = colors.destructiveRed),
                                         )
                                     }
-                                    IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                    CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                                 }
                             }
-                            IosMenuRow(
+                            CouiMenuRow(
                                 staggerIndex = 2,
                                 onClick = {
                                     showMoreMenu = false
@@ -992,8 +992,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 2,
                                 onClick = {
                                     showMoreMenu = false
@@ -1021,8 +1021,8 @@ fun NoteEditorScreen(
                             }
                             val focusedTextForTable = note.blocks.firstOrNull { it.id == state.focusedBlockId } as? NoteBlock.TextBlock
                             if (focusedTextForTable != null && (focusedTextForTable.text.contains('|') || focusedTextForTable.text.contains('\t'))) {
-                                IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                                IosMenuRow(
+                                CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                                CouiMenuRow(
                                     staggerIndex = 2,
                                     onClick = {
                                         showMoreMenu = false
@@ -1043,8 +1043,8 @@ fun NoteEditorScreen(
                                     )
                                 }
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 3,
                                 onClick = {
                                     showMoreMenu = false
@@ -1061,7 +1061,7 @@ fun NoteEditorScreen(
                                         imageVector = if (note.isLocked) NotesIcons.LockOpen else NotesIcons.LockClosed,
                                         contentDescription = null,
                                         colorFilter = ColorFilter.tint(
-                                            if (note.isLocked) colors.accentGold else colors.labelSecondary,
+                                            if (note.isLocked) colors.primary else colors.labelSecondary,
                                         ),
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -1072,8 +1072,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 4,
                                 onClick = {
                                     showMoreMenu = false
@@ -1086,7 +1086,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.ChevronRight,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.primary),
                                         modifier = Modifier.size(16.dp),
                                     )
                                 },
@@ -1096,8 +1096,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 4,
                                 onClick = {
                                     showMoreMenu = false
@@ -1117,8 +1117,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 5,
                                 onClick = {
                                     showMoreMenu = false
@@ -1139,8 +1139,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 6,
                                 onClick = {
                                     showMoreMenu = false
@@ -1160,8 +1160,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 6,
                                 onClick = {
                                     showMoreMenu = false
@@ -1173,7 +1173,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Share,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.primary),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -1183,8 +1183,8 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiMenuRow(
                                 staggerIndex = 6,
                                 onClick = {
                                     showMoreMenu = false
@@ -1206,15 +1206,15 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.labelPrimary),
                                 )
                             }
-                            IosHairlineDivider(startInset = 14.dp, endInset = 14.dp)
-                            IosMenuRow(
+                            CouiHairlineDivider(startInset = 14.dp, endInset = 14.dp)
+                            CouiMenuRow(
                                 staggerIndex = 7,
                                 onClick = {
                                     showMoreMenu = false
                                     viewModel.deleteNote()
                                     toastController.show(
                                         title = "Deleted",
-                                        kind = IosToastKind.Delete,
+                                        kind = CouiToastKind.Delete,
                                         actionLabel = "Undo",
                                         onAction = { viewModel.restoreNote() },
                                     )
@@ -1237,7 +1237,7 @@ fun NoteEditorScreen(
                                     style = typography.callout.copy(color = colors.destructiveRed),
                                 )
                             }
-                            IosHairlineDivider(startInset = 16.dp, endInset = 16.dp)
+                            CouiHairlineDivider(startInset = 16.dp, endInset = 16.dp)
                             val words = remember(note.blocks) { note.wordCount() }
                             val chars = remember(note.blocks) { note.charCount() }
                             val readMins = maxOf(1, (words + 199) / 200)
@@ -1250,25 +1250,25 @@ fun NoteEditorScreen(
                     }
                 }
 
-                val editorReducedMotion = NotesTheme.reducedMotion
+                val editorReducedMotion = AppTheme.reducedMotion
                 AnimatedVisibility(
                     visible = state.isUnlocked && (isEditingText || showFormatSheet),
                     enter = if (editorReducedMotion) {
-                        fadeIn(IosMotion.fastFade(true))
+                        fadeIn(AppMotion.fastFade(true))
                     } else {
-                        expandHorizontally(tween(220, easing = IosMotion.EaseOut), expandFrom = Alignment.End) +
-                            fadeIn(tween(180, easing = IosMotion.EaseOut)) +
-                            scaleIn(tween(220, easing = IosMotion.EaseOut), initialScale = 0.92f)
+                        expandHorizontally(tween(220, easing = AppMotion.COUIMoveEase), expandFrom = Alignment.End) +
+                            fadeIn(tween(180, easing = AppMotion.COUIMoveEase)) +
+                            scaleIn(tween(220, easing = AppMotion.COUIMoveEase), initialScale = 0.92f)
                     },
                     exit = if (editorReducedMotion) {
-                        fadeOut(IosMotion.fastExit(true))
+                        fadeOut(AppMotion.fastExit(true))
                     } else {
-                        shrinkHorizontally(tween(160, easing = IosMotion.EaseOut), shrinkTowards = Alignment.End) +
-                            fadeOut(tween(140, easing = IosMotion.EaseOut)) +
-                            scaleOut(tween(160, easing = IosMotion.EaseOut), targetScale = 0.92f)
+                        shrinkHorizontally(tween(160, easing = AppMotion.COUIMoveEase), shrinkTowards = Alignment.End) +
+                            fadeOut(tween(140, easing = AppMotion.COUIMoveEase)) +
+                            scaleOut(tween(160, easing = AppMotion.COUIMoveEase), targetScale = 0.92f)
                     },
                 ) {
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             showFormatSheet = false
                             isEditingText = false
@@ -1277,19 +1277,19 @@ fun NoteEditorScreen(
                             viewModel.flushSave()
                             toastController.show(
                                 title = "Saved",
-                                kind = IosToastKind.Success,
+                                kind = CouiToastKind.Success,
                                 durationMs = 2200L,
                             )
                         },
                         modifier = Modifier
                             .padding(start = 10.dp)
-                            .height(IosRowHeights.Medium),
-                        shape = IosShapes.Pill,
+                            .height(CouiRowHeights.Medium),
+                        shape = CouiShapes.Pill,
                     ) {
                         BasicText(
                             text = "Done",
                             style = typography.headline.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -1299,13 +1299,13 @@ fun NoteEditorScreen(
             }
         }
 
-        val findReducedMotion = NotesTheme.reducedMotion
+        val findReducedMotion = AppTheme.reducedMotion
         AnimatedVisibility(
             visible = state.isUnlocked && state.isFindActive,
-            enter = fadeIn(IosMotion.fastFade(findReducedMotion)) +
-                slideInVertically(IosMotion.standardSpring(findReducedMotion)) { -it / 2 },
-            exit = fadeOut(IosMotion.fastExit(findReducedMotion)) +
-                slideOutVertically(IosMotion.fastExit(findReducedMotion)) { -it / 2 },
+            enter = fadeIn(AppMotion.fastFade(findReducedMotion)) +
+                slideInVertically(AppMotion.standardSpring(findReducedMotion)) { -it / 2 },
+            exit = fadeOut(AppMotion.fastExit(findReducedMotion)) +
+                slideOutVertically(AppMotion.fastExit(findReducedMotion)) { -it / 2 },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -1326,12 +1326,12 @@ fun NoteEditorScreen(
                     "${state.activeMatchIndex + 1}/${state.findMatches.size}"
                 }
 
-                IosTextInput(
+                CouiTextInput(
                     value = state.findQuery,
                     onValueChange = { viewModel.updateFindQuery(it) },
                     modifier = Modifier.weight(1f),
                     placeholder = "Find in note…",
-                    accentColor = colors.accentGold,
+                    accentColor = colors.primary,
                     focusRequester = findFocusRequester,
                     leading = {
                         Image(
@@ -1349,68 +1349,68 @@ fun NoteEditorScreen(
                     },
                 )
 
-                IosButtonGroup(
-                    height = IosRowHeights.Medium,
+                CouiGlassButtonGroup(
+                    height = CouiRowHeights.Medium,
                     contentDescription = "Find Navigation",
                 ) {
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = { viewModel.prevFindMatch() },
                         enabled = state.findMatches.isNotEmpty(),
-                        modifier = Modifier.size(IosRowHeights.Small),
+                        modifier = Modifier.size(CouiRowHeights.Small),
                         shape = CircleShape,
                     ) {
                         Image(
                             imageVector = NotesIcons.ChevronUp,
                             contentDescription = "Previous Match",
                             colorFilter = ColorFilter.tint(
-                                if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                if (state.findMatches.isNotEmpty()) colors.primary else colors.labelTertiary,
                             ),
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                    IosButtonGroupSeparator()
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupSeparator()
+                    CouiGlassButtonGroupItem(
                         onClick = { viewModel.nextFindMatch() },
                         enabled = state.findMatches.isNotEmpty(),
-                        modifier = Modifier.size(IosRowHeights.Small),
+                        modifier = Modifier.size(CouiRowHeights.Small),
                         shape = CircleShape,
                     ) {
                         Image(
                             imageVector = NotesIcons.ChevronDown,
                             contentDescription = "Next Match",
                             colorFilter = ColorFilter.tint(
-                                if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                if (state.findMatches.isNotEmpty()) colors.primary else colors.labelTertiary,
                             ),
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
 
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { showReplace = !showReplace },
-                    modifier = Modifier.height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
-                    containerColor = if (showReplace) colors.accentGold.copy(alpha = 0.24f) else null,
+                    modifier = Modifier.height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
+                    containerColor = if (showReplace) colors.primary.copy(alpha = 0.24f) else null,
                 ) {
                     BasicText(
                         text = "Ab",
                         style = typography.caption.copy(
-                            color = if (showReplace) colors.accentGold else colors.labelSecondary,
+                            color = if (showReplace) colors.primary else colors.labelSecondary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         modifier = Modifier.padding(horizontal = 10.dp),
                     )
                 }
 
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { viewModel.setFindActive(false) },
-                    modifier = Modifier.height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                    modifier = Modifier.height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Done",
                         style = typography.callout.copy(
-                            color = colors.accentGold,
+                            color = colors.primary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -1424,29 +1424,29 @@ fun NoteEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IosTextInput(
+                    CouiTextInput(
                         value = replaceQuery,
                         onValueChange = { replaceQuery = it },
                         modifier = Modifier.weight(1f),
                         placeholder = "Replace with…",
-                        accentColor = colors.accentGold,
+                        accentColor = colors.primary,
                     )
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = { viewModel.replaceActiveMatch(replaceQuery) },
                         enabled = state.findMatches.isNotEmpty(),
-                        modifier = Modifier.height(IosRowHeights.Medium),
-                        shape = IosShapes.Pill,
+                        modifier = Modifier.height(CouiRowHeights.Medium),
+                        shape = CouiShapes.Pill,
                     ) {
                         BasicText(
                             text = "Replace",
                             style = typography.caption.copy(
-                                color = if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                color = if (state.findMatches.isNotEmpty()) colors.primary else colors.labelTertiary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             modifier = Modifier.padding(horizontal = 10.dp),
                         )
                     }
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             val count = viewModel.replaceAllMatches(replaceQuery)
                             if (count > 0) {
@@ -1454,13 +1454,13 @@ fun NoteEditorScreen(
                             }
                         },
                         enabled = state.findMatches.isNotEmpty(),
-                        modifier = Modifier.height(IosRowHeights.Medium),
-                        shape = IosShapes.Pill,
+                        modifier = Modifier.height(CouiRowHeights.Medium),
+                        shape = CouiShapes.Pill,
                     ) {
                         BasicText(
                             text = "All",
                             style = typography.caption.copy(
-                                color = if (state.findMatches.isNotEmpty()) colors.accentGold else colors.labelTertiary,
+                                color = if (state.findMatches.isNotEmpty()) colors.primary else colors.labelTertiary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             modifier = Modifier.padding(horizontal = 10.dp),
@@ -1473,11 +1473,11 @@ fun NoteEditorScreen(
 
         // Paper fade behind the open format sheet: the sheet is clear glass with no panel, so the
         // note text dissolves under it instead of showing through the bodies.
-        val sheetScrimReducedMotion = NotesTheme.reducedMotion
+        val sheetScrimReducedMotion = AppTheme.reducedMotion
         AnimatedVisibility(
             visible = state.isUnlocked && showFormatSheet,
-            enter = fadeIn(IosMotion.fastFade(sheetScrimReducedMotion)),
-            exit = fadeOut(IosMotion.fastExit(sheetScrimReducedMotion)),
+            enter = fadeIn(AppMotion.fastFade(sheetScrimReducedMotion)),
+            exit = fadeOut(AppMotion.fastExit(sheetScrimReducedMotion)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(),
@@ -1487,7 +1487,7 @@ fun NoteEditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .liquidEdgeFadeBackdrop(
+                        .couiTopAppBarGlow(
                             edgeColor = colors.editorPaper,
                             fromBottom = true,
                             blurDp = 10.dp,
@@ -1504,8 +1504,8 @@ fun NoteEditorScreen(
 
         AnimatedVisibility(
             visible = state.isUnlocked,
-            enter = IosMotion.barSwap(NotesTheme.reducedMotion).targetContentEnter,
-            exit = IosMotion.barSwap(NotesTheme.reducedMotion).initialContentExit,
+            enter = AppMotion.barSwap(AppTheme.reducedMotion).targetContentEnter,
+            exit = AppMotion.barSwap(AppTheme.reducedMotion).initialContentExit,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth(),
@@ -1532,10 +1532,10 @@ fun NoteEditorScreen(
 
                 AnimatedVisibility(
                     visible = isRecordingAudio,
-                    enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)) +
-                        scaleIn(IosMotion.standardSpring(NotesTheme.reducedMotion), initialScale = 0.94f),
-                    exit = fadeOut(IosMotion.fastExit(NotesTheme.reducedMotion)) +
-                        scaleOut(IosMotion.fastExit(NotesTheme.reducedMotion), targetScale = 0.95f),
+                    enter = fadeIn(AppMotion.fastFade(AppTheme.reducedMotion)) +
+                        scaleIn(AppMotion.standardSpring(AppTheme.reducedMotion), initialScale = 0.94f),
+                    exit = fadeOut(AppMotion.fastExit(AppTheme.reducedMotion)) +
+                        scaleOut(AppMotion.fastExit(AppTheme.reducedMotion), targetScale = 0.95f),
                 ) {
                     AudioRecordBar(
                         elapsedMs = recordingElapsedMs,
@@ -1572,14 +1572,14 @@ fun NoteEditorScreen(
 
                 AnimatedVisibility(
                     visible = linkQuery != null && linkCandidates.isNotEmpty() && focusedBlock != null,
-                    enter = fadeIn(IosMotion.fastFade(NotesTheme.reducedMotion)) +
-                        scaleIn(IosMotion.standardSpring(NotesTheme.reducedMotion), initialScale = 0.92f),
-                    exit = fadeOut(IosMotion.fastExit(NotesTheme.reducedMotion)) +
-                        scaleOut(IosMotion.fastExit(NotesTheme.reducedMotion), targetScale = 0.95f),
+                    enter = fadeIn(AppMotion.fastFade(AppTheme.reducedMotion)) +
+                        scaleIn(AppMotion.standardSpring(AppTheme.reducedMotion), initialScale = 0.92f),
+                    exit = fadeOut(AppMotion.fastExit(AppTheme.reducedMotion)) +
+                        scaleOut(AppMotion.fastExit(AppTheme.reducedMotion), targetScale = 0.95f),
                 ) {
-                    IosPlainPanel(
+                    CouiPlainPanel(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = IosShapes.Card,
+                        shape = CouiShapes.Card,
                     ) {
                         Column(modifier = Modifier.padding(vertical = 6.dp)) {
                             BasicText(
@@ -1588,7 +1588,7 @@ fun NoteEditorScreen(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                             )
                             linkCandidates.take(4).forEachIndexed { idx, candidate ->
-                                if (idx > 0) IosHairlineDivider(startInset = 14.dp)
+                                if (idx > 0) CouiHairlineDivider(startInset = 14.dp)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1607,7 +1607,7 @@ fun NoteEditorScreen(
                                     Image(
                                         imageVector = NotesIcons.Link,
                                         contentDescription = null,
-                                        colorFilter = ColorFilter.tint(colors.accentGold),
+                                        colorFilter = ColorFilter.tint(colors.primary),
                                         modifier = Modifier.size(16.dp),
                                     )
                                     BasicText(
@@ -1624,18 +1624,18 @@ fun NoteEditorScreen(
                 }
 
                 // Expand container smoothly so the toolbar rises instead of jumping to full sheet height.
-                val formatSheetReducedMotion = NotesTheme.reducedMotion
+                val formatSheetReducedMotion = AppTheme.reducedMotion
                 AnimatedVisibility(
                     visible = showFormatSheet,
                     enter = if (formatSheetReducedMotion) {
-                        fadeIn(IosMotion.fastFade(true))
+                        fadeIn(AppMotion.fastFade(true))
                     } else {
-                        expandVertically(tween(240, easing = IosMotion.EaseOut), expandFrom = Alignment.Bottom)
+                        expandVertically(tween(240, easing = AppMotion.COUIMoveEase), expandFrom = Alignment.Bottom)
                     },
                     exit = if (formatSheetReducedMotion) {
-                        fadeOut(IosMotion.fastExit(true))
+                        fadeOut(AppMotion.fastExit(true))
                     } else {
-                        shrinkVertically(tween(180, easing = IosMotion.EaseOut), shrinkTowards = Alignment.Bottom)
+                        shrinkVertically(tween(180, easing = AppMotion.COUIMoveEase), shrinkTowards = Alignment.Bottom)
                     },
                 ) {
                     FormatAaSheet(
@@ -1652,18 +1652,18 @@ fun NoteEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                IosButtonGroup(
+                CouiGlassButtonGroup(
                     modifier = Modifier.weight(1f),
-                    height = IosRowHeights.Large,
+                    height = CouiRowHeights.Large,
                     horizontalArrangement = Arrangement.SpaceBetween,
                     horizontalPadding = 6.dp,
                     contentDescription = "Editor Tools",
                 ) {
-                    val toolbarReducedMotion = NotesTheme.reducedMotion
-                    IosButtonGroupItem(
+                    val toolbarReducedMotion = AppTheme.reducedMotion
+                    CouiGlassButtonGroupItem(
                         onClick = { showFormatSheet = !showFormatSheet },
                         modifier = Modifier.height(36.dp),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp),
@@ -1673,7 +1673,7 @@ fun NoteEditorScreen(
                                 imageVector = NotesIcons.FormatAa,
                                 contentDescription = "Format",
                                 colorFilter = ColorFilter.tint(
-                                    if (showFormatSheet) colors.accentGold else colors.labelPrimary,
+                                    if (showFormatSheet) colors.primary else colors.labelPrimary,
                                 ),
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1682,20 +1682,20 @@ fun NoteEditorScreen(
                                 enter = if (toolbarReducedMotion) {
                                     fadeIn(tween(90))
                                 } else {
-                                    expandHorizontally(tween(320, easing = IosMotion.EaseOut)) +
-                                        fadeIn(tween(240, easing = IosMotion.EaseOut))
+                                    expandHorizontally(tween(320, easing = AppMotion.COUIMoveEase)) +
+                                        fadeIn(tween(240, easing = AppMotion.COUIMoveEase))
                                 },
                                 exit = if (toolbarReducedMotion) {
                                     fadeOut(tween(90))
                                 } else {
-                                    shrinkHorizontally(tween(260, easing = IosMotion.EaseOut)) +
-                                        fadeOut(tween(180, easing = IosMotion.EaseOut))
+                                    shrinkHorizontally(tween(260, easing = AppMotion.COUIMoveEase)) +
+                                        fadeOut(tween(180, easing = AppMotion.COUIMoveEase))
                                 },
                             ) {
                                 BasicText(
                                     text = "Format",
                                     style = typography.footnote.copy(
-                                        color = colors.accentGold,
+                                        color = colors.primary,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
                                     maxLines = 1,
@@ -1705,12 +1705,12 @@ fun NoteEditorScreen(
                         }
                     }
 
-                    IosButtonGroupSeparator(height = 20.dp)
+                    CouiGlassButtonGroupSeparator(height = 20.dp)
 
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = { viewModel.toggleCurrentBlockChecklist() },
                         modifier = Modifier.size(width = 40.dp, height = 36.dp),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Image(
                             imageVector = NotesIcons.Checklist,
@@ -1720,10 +1720,10 @@ fun NoteEditorScreen(
                         )
                     }
 
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = { viewModel.insertTable() },
                         modifier = Modifier.size(width = 40.dp, height = 36.dp),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Image(
                             imageVector = NotesIcons.Table,
@@ -1733,14 +1733,14 @@ fun NoteEditorScreen(
                         )
                     }
 
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
                         },
                         modifier = Modifier.size(width = 40.dp, height = 36.dp),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Image(
                             imageVector = NotesIcons.Photo,
@@ -1750,7 +1750,7 @@ fun NoteEditorScreen(
                         )
                     }
 
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = {
                             focusManager.clearFocus()
                             keyboardController?.hide()
@@ -1758,11 +1758,11 @@ fun NoteEditorScreen(
                         },
                         modifier = Modifier
                             .size(width = 40.dp, height = 36.dp)
-                            .iosSharedBounds(
+                            .appSharedBounds(
                                 key = SketchMorphSession.CreateNew.morphKey,
                                 animatedVisibilityScope = sketchVisScope,
                             ),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Image(
                             imageVector = NotesIcons.SketchPen,
@@ -1773,14 +1773,14 @@ fun NoteEditorScreen(
                     }
                 }
 
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = {
                         showFormatSheet = false
                         isEditingText = false
                         focusManager.clearFocus()
                         keyboardController?.hide()
                     },
-                    modifier = Modifier.size(IosRowHeights.Large),
+                    modifier = Modifier.size(CouiRowHeights.Large),
                     shape = CircleShape,
                 ) {
                     Image(
@@ -1908,8 +1908,8 @@ private fun EditorBlockRow(
     onEditSketch: (NoteBlock.SketchBlock) -> Unit,
     onDeleteBlock: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
 
     when (block) {
         is NoteBlock.TableBlock -> {
@@ -1956,7 +1956,7 @@ private fun EditorBlockRow(
         is NoteBlock.ChecklistBlock -> {
             val checklistTextColor by animateColorAsState(
                 targetValue = if (block.isChecked) colors.labelSecondary else colors.labelPrimary,
-                animationSpec = IosMotion.fastColorFade(NotesTheme.reducedMotion),
+                animationSpec = AppMotion.fastColorFade(AppTheme.reducedMotion),
                 label = "ChecklistTextColor",
             )
             val indentDp = (block.indentLevel.coerceIn(0, Note.MAX_INDENT) * 20).dp
@@ -1971,12 +1971,12 @@ private fun EditorBlockRow(
                         .padding(vertical = 5.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    IosCheckbox(
+                    CouiCheckbox(
                         checked = block.isChecked,
                         onCheckedChange = { onToggleChecklist() },
-                        shapeStyle = IosCheckboxShape.Circle,
+                        shapeStyle = CouiCheckboxShape.Circle,
                         size = 22.dp,
-                        accentColor = colors.accentGold,
+                        accentColor = colors.primary,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
@@ -2056,7 +2056,7 @@ private fun EditorBlockRow(
                                 BlockStyle.QUOTE -> Modifier
                                     .drawBehind {
                                         drawRect(
-                                            color = colors.accentGold.copy(alpha = 0.72f),
+                                            color = colors.primary.copy(alpha = 0.72f),
                                             topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
                                             size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 4.dp.toPx()),
                                         )
@@ -2070,7 +2070,7 @@ private fun EditorBlockRow(
                     if (isCollapsibleHeading) {
                         val chevronRotation by animateFloatAsState(
                             targetValue = if (block.isCollapsed) 0f else 90f,
-                            animationSpec = IosMotion.standardSpring(NotesTheme.reducedMotion),
+                            animationSpec = AppMotion.standardSpring(AppTheme.reducedMotion),
                             label = "HeadingCollapseRotation",
                         )
                         Box(
@@ -2084,7 +2084,7 @@ private fun EditorBlockRow(
                             Image(
                                 imageVector = NotesIcons.ChevronRight,
                                 contentDescription = if (block.isCollapsed) "Expand Section" else "Collapse Section",
-                                colorFilter = ColorFilter.tint(colors.accentGold),
+                                colorFilter = ColorFilter.tint(colors.primary),
                                 modifier = Modifier
                                     .size(14.dp)
                                     .rotate(chevronRotation),
@@ -2094,7 +2094,7 @@ private fun EditorBlockRow(
                         BasicText(
                             text = "•",
                             style = typography.body.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.Bold,
                             ),
                             modifier = Modifier.padding(start = 4.dp, end = 10.dp),
@@ -2103,7 +2103,7 @@ private fun EditorBlockRow(
                         BasicText(
                             text = "–",
                             style = typography.body.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.Bold,
                             ),
                             modifier = Modifier.padding(start = 4.dp, end = 10.dp),
@@ -2112,7 +2112,7 @@ private fun EditorBlockRow(
                         BasicText(
                             text = "$numberOrdinal.",
                             style = typography.body.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             modifier = Modifier.padding(start = 2.dp, end = 8.dp),
@@ -2135,21 +2135,21 @@ private fun EditorBlockRow(
 
                     AnimatedVisibility(
                         visible = isCollapsibleHeading && block.isCollapsed && collapsedHiddenCount > 0,
-                        enter = IosMotion.popEnter(NotesTheme.reducedMotion),
-                        exit = IosMotion.popExit(NotesTheme.reducedMotion),
+                        enter = AppMotion.popEnter(AppTheme.reducedMotion),
+                        exit = AppMotion.popExit(AppTheme.reducedMotion),
                     ) {
                         Box(
                             modifier = Modifier
                                 .padding(start = 6.dp, top = 4.dp)
-                                .clip(IosShapes.Pill)
-                                .background(colors.accentGold.copy(alpha = 0.16f))
+                                .clip(CouiShapes.Pill)
+                                .background(colors.primary.copy(alpha = 0.16f))
                                 .clickable(onClick = onToggleCollapse)
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
                             BasicText(
                                 text = "+$collapsedHiddenCount",
                                 style = typography.caption.copy(
-                                    color = colors.accentGold,
+                                    color = colors.primary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                             )
@@ -2178,10 +2178,10 @@ private fun BlockSmartAttachments(
     onOpenLinkedNote: (String) -> Unit,
     onOpenWebUrl: (String) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
 
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val liveMathSuggestion = remember(text, isFocused) {
         if (isFocused) MathNotesEvaluator.evaluateTrailingEquals(text) else null
     }
@@ -2191,17 +2191,17 @@ private fun BlockSmartAttachments(
     val mathSuggestion = liveMathSuggestion ?: lastMathSuggestion
     androidx.compose.animation.AnimatedVisibility(
         visible = liveMathSuggestion != null,
-        enter = IosMotion.revealEnter(reducedMotion),
-        exit = IosMotion.revealExit(reducedMotion),
+        enter = AppMotion.revealEnter(reducedMotion),
+        exit = AppMotion.revealExit(reducedMotion),
     ) {
       if (mathSuggestion != null) {
-        IosPillButton(
+        CouiGlassPillButton(
             onClick = { onAcceptMath(mathSuggestion.formattedResult) },
             modifier = Modifier
                 .padding(top = 6.dp, bottom = 6.dp)
-                .height(IosRowHeights.Small),
-            shape = IosShapes.Pill,
-            containerColor = colors.accentGold.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
+                .height(CouiRowHeights.Small),
+            shape = CouiShapes.Pill,
+            containerColor = colors.primary.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
         ) {
             BasicText(
                 text = "= ${mathSuggestion.formattedResult}  ·  Tap to insert",
@@ -2219,23 +2219,23 @@ private fun BlockSmartAttachments(
     val webUrls = remember(text) { WebLinkParser.extractUrls(text) }
     androidx.compose.animation.AnimatedVisibility(
         visible = links.isNotEmpty() || webUrls.isNotEmpty(),
-        enter = IosMotion.revealEnter(reducedMotion),
-        exit = IosMotion.revealExit(reducedMotion),
+        enter = AppMotion.revealEnter(reducedMotion),
+        exit = AppMotion.revealExit(reducedMotion),
     ) {
         // Chips added or removed while the row stays visible resize it smoothly.
         FlowRow(
             modifier = Modifier
                 .padding(top = 4.dp, bottom = 6.dp)
-                .animateContentSize(IosMotion.standardSpring(reducedMotion)),
+                .animateContentSize(AppMotion.standardSpring(reducedMotion)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             links.forEach { link ->
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { onOpenLinkedNote(link.noteId) },
-                    modifier = Modifier.height(IosRowHeights.Small),
-                    shape = IosShapes.Pill,
-                    containerColor = colors.accentGold.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
+                    modifier = Modifier.height(CouiRowHeights.Small),
+                    shape = CouiShapes.Pill,
+                    containerColor = colors.primary.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -2245,13 +2245,13 @@ private fun BlockSmartAttachments(
                         Image(
                             imageVector = NotesIcons.Link,
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(colors.accentGold),
+                            colorFilter = ColorFilter.tint(colors.primary),
                             modifier = Modifier.size(13.dp),
                         )
                         BasicText(
                             text = link.title,
                             style = typography.footnote.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                         )
@@ -2259,10 +2259,10 @@ private fun BlockSmartAttachments(
                 }
             }
             webUrls.forEach { urlRef ->
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { onOpenWebUrl(urlRef.url) },
-                    modifier = Modifier.height(IosRowHeights.Small),
-                    shape = IosShapes.Pill,
+                    modifier = Modifier.height(CouiRowHeights.Small),
+                    shape = CouiShapes.Pill,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -2305,7 +2305,7 @@ private fun BlockTextField(
     onEmptyBackspace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NotesTheme.colors
+    val colors = AppTheme.colors
     var selection by remember(text.length) {
         mutableStateOf(TextRange(text.length))
     }
@@ -2326,7 +2326,7 @@ private fun BlockTextField(
             onTextChange(updated.text)
         },
         textStyle = textStyle,
-        cursorBrush = SolidColor(colors.accentGold),
+        cursorBrush = SolidColor(colors.primary),
         visualTransformation = transformation,
         modifier = modifier
             .fillMaxWidth()
@@ -2361,7 +2361,7 @@ private class InlineSpanTransformation(
     private val spans: List<InlineSpan>,
     private val findMatches: List<FindMatch>,
     private val activeFindMatch: FindMatch?,
-    private val colors: NotesColors,
+    private val colors: CouiColors,
 ) : VisualTransformation {
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): TransformedText {
         val raw = text.text
@@ -2389,7 +2389,7 @@ private class InlineSpanTransformation(
                 val hashIndex = raw.indexOf('#', startIndex = match.range.first)
                 if (hashIndex >= 0 && match.range.last + 1 <= raw.length) {
                     addStyle(
-                        SpanStyle(color = colors.accentGold, fontWeight = FontWeight.SemiBold),
+                        SpanStyle(color = colors.primary, fontWeight = FontWeight.SemiBold),
                         hashIndex,
                         match.range.last + 1,
                     )
@@ -2402,7 +2402,7 @@ private class InlineSpanTransformation(
                 if (end > start) {
                     addStyle(
                         SpanStyle(
-                            color = colors.accentGold,
+                            color = colors.primary,
                             textDecoration = TextDecoration.Underline,
                         ),
                         start,
@@ -2417,7 +2417,7 @@ private class InlineSpanTransformation(
                 if (end > start) {
                     addStyle(
                         SpanStyle(
-                            color = colors.accentGold,
+                            color = colors.primary,
                             textDecoration = TextDecoration.Underline,
                         ),
                         start,
@@ -2435,7 +2435,7 @@ private class InlineSpanTransformation(
                         activeFindMatch.end == m.end
                     addStyle(
                         SpanStyle(
-                            background = colors.accentGold.copy(alpha = if (isActive) 0.58f else 0.25f),
+                            background = colors.primary.copy(alpha = if (isActive) 0.58f else 0.25f),
                         ),
                         start,
                         end,
@@ -2456,20 +2456,20 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
     onToggleChecklist: () -> Unit,
     onIndent: (Int) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val reducedMotion = NotesTheme.reducedMotion
+    val colors = AppTheme.colors
+    val reducedMotion = AppTheme.reducedMotion
     val activeStyle = (focusedBlock as? NoteBlock.TextBlock)?.style
     val blockSpans = (focusedBlock as? NoteBlock.TextBlock)?.spans.orEmpty()
     val activeSpans = blockSpans.map { it.type }.toSet()
     val activeHighlightColor = blockSpans.firstOrNull { it.type == SpanType.HIGHLIGHT }?.highlightColor
-    val selectedTint = colors.accentGold.copy(alpha = if (colors.isDark) 0.26f else 0.18f)
+    val selectedTint = colors.primary.copy(alpha = if (colors.isDark) 0.26f else 0.18f)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Row 3 from the toolbar: paragraph style.
-        IosButtonGroup(
+        CouiGlassButtonGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(formatSheetRiseModifier(order = 2, reducedMotion = reducedMotion)),
@@ -2494,9 +2494,9 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                 .then(formatSheetRiseModifier(order = 1, reducedMotion = reducedMotion)),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            IosButtonGroup(
+            CouiGlassButtonGroup(
                 modifier = Modifier.weight(4f),
-                height = IosRowHeights.Medium,
+                height = CouiRowHeights.Medium,
                 horizontalPadding = 4.dp,
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 contentDescription = "Text Style",
@@ -2509,7 +2509,7 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                 )
                 inlineButtons.forEach { (type, label, description) ->
                     val active = type in activeSpans
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = { onToggleSpan(type, activeHighlightColor ?: HighlightColor.YELLOW) },
                         selected = active,
                         selectedTint = selectedTint,
@@ -2517,12 +2517,12 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                             .weight(1f)
                             .height(32.dp)
                             .semantics { contentDescription = description },
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         BasicText(
                             text = label,
-                            style = NotesTheme.typography.headline.copy(
-                                color = if (active) colors.accentGold else colors.labelPrimary,
+                            style = AppTheme.typography.headline.copy(
+                                color = if (active) colors.primary else colors.labelPrimary,
                                 fontWeight = if (type == SpanType.BOLD) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 fontStyle = if (type == SpanType.ITALIC) FontStyle.Italic else FontStyle.Normal,
                                 textDecoration = when (type) {
@@ -2536,9 +2536,9 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                 }
             }
 
-            IosButtonGroup(
+            CouiGlassButtonGroup(
                 modifier = Modifier.weight(4.6f),
-                height = IosRowHeights.Medium,
+                height = CouiRowHeights.Medium,
                 horizontalPadding = 4.dp,
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 contentDescription = "Lists",
@@ -2549,8 +2549,8 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                     Triple(NotesIcons.NumberedList, "Numbered List", activeStyle == BlockStyle.NUMBERED),
                 )
                 lists.forEachIndexed { idx, (icon, description, active) ->
-                    if (idx > 0) IosButtonGroupSeparator()
-                    IosButtonGroupItem(
+                    if (idx > 0) CouiGlassButtonGroupSeparator()
+                    CouiGlassButtonGroupItem(
                         onClick = {
                             when (idx) {
                                 0 -> onToggleChecklist()
@@ -2563,19 +2563,19 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                         modifier = Modifier
                             .weight(1f)
                             .height(32.dp),
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                     ) {
                         Image(
                             imageVector = icon,
                             contentDescription = description,
-                            colorFilter = ColorFilter.tint(if (active) colors.accentGold else colors.labelPrimary),
+                            colorFilter = ColorFilter.tint(if (active) colors.primary else colors.labelPrimary),
                             modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-                IosButtonGroupSeparator()
+                CouiGlassButtonGroupSeparator()
                 val dashedActive = activeStyle == BlockStyle.DASHED
-                IosButtonGroupItem(
+                CouiGlassButtonGroupItem(
                     onClick = { onSelectStyle(BlockStyle.DASHED) },
                     selected = dashedActive,
                     selectedTint = selectedTint,
@@ -2583,44 +2583,44 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                         .weight(1f)
                         .height(32.dp)
                         .semantics { contentDescription = "Dashed List" },
-                    shape = IosShapes.Pill,
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "–",
-                        style = NotesTheme.typography.headline.copy(
-                            color = if (dashedActive) colors.accentGold else colors.labelPrimary,
+                        style = AppTheme.typography.headline.copy(
+                            color = if (dashedActive) colors.primary else colors.labelPrimary,
                             fontWeight = FontWeight.Bold,
                         ),
                     )
                 }
-                IosButtonGroupSeparator()
-                IosButtonGroupItem(
+                CouiGlassButtonGroupSeparator()
+                CouiGlassButtonGroupItem(
                     onClick = { onIndent(-1) },
                     modifier = Modifier
                         .weight(0.9f)
                         .height(32.dp)
                         .semantics { contentDescription = "Decrease Indent" },
-                    shape = IosShapes.Pill,
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "⇤",
-                        style = NotesTheme.typography.callout.copy(
+                        style = AppTheme.typography.callout.copy(
                             color = colors.labelPrimary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
                 }
-                IosButtonGroupItem(
+                CouiGlassButtonGroupItem(
                     onClick = { onIndent(1) },
                     modifier = Modifier
                         .weight(0.9f)
                         .height(32.dp)
                         .semantics { contentDescription = "Increase Indent" },
-                    shape = IosShapes.Pill,
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "⇥",
-                        style = NotesTheme.typography.callout.copy(
+                        style = AppTheme.typography.callout.copy(
                             color = colors.labelPrimary,
                             fontWeight = FontWeight.SemiBold,
                         ),
@@ -2639,9 +2639,9 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
         ) {
             val highlightActive = SpanType.HIGHLIGHT in activeSpans
             val litColor = colors.highlightDot(activeHighlightColor ?: HighlightColor.YELLOW)
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = { onToggleSpan(SpanType.HIGHLIGHT, activeHighlightColor ?: HighlightColor.YELLOW) },
-                modifier = Modifier.size(IosRowHeights.Medium),
+                modifier = Modifier.size(CouiRowHeights.Medium),
                 shape = CircleShape,
                 containerColor = if (highlightActive) litColor.copy(alpha = 0.30f) else null,
             ) {
@@ -2653,16 +2653,16 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
                 )
             }
 
-            IosButtonGroup(
+            CouiGlassButtonGroup(
                 modifier = Modifier.weight(1f),
-                height = IosRowHeights.Medium,
+                height = CouiRowHeights.Medium,
                 horizontalPadding = 8.dp,
                 horizontalArrangement = Arrangement.SpaceAround,
                 contentDescription = "Highlight Colors",
             ) {
                 HighlightColor.entries.forEach { hlColor ->
                     val selected = activeHighlightColor == hlColor
-                    IosButtonGroupItem(
+                    CouiGlassButtonGroupItem(
                         onClick = { onToggleSpan(SpanType.HIGHLIGHT, hlColor) },
                         modifier = Modifier
                             .size(32.dp)
@@ -2695,21 +2695,21 @@ private fun AnimatedVisibilityScope.FormatAaSheet(
 private fun AnimatedVisibilityScope.formatSheetRiseModifier(order: Int, reducedMotion: Boolean): Modifier {
     if (reducedMotion) {
         return Modifier.animateEnterExit(
-            enter = fadeIn(IosMotion.fastFade(true)),
-            exit = fadeOut(IosMotion.fastExit(true)),
+            enter = fadeIn(AppMotion.fastFade(true)),
+            exit = fadeOut(AppMotion.fastExit(true)),
         )
     }
     val delay = order * 30
     return Modifier.animateEnterExit(
-        enter = fadeIn(tween(durationMillis = 200, delayMillis = delay, easing = IosMotion.EaseOut)) +
-            slideInVertically(tween(durationMillis = 340, delayMillis = delay, easing = IosMotion.EaseOut)) { it / 2 } +
+        enter = fadeIn(tween(durationMillis = 200, delayMillis = delay, easing = AppMotion.COUIMoveEase)) +
+            slideInVertically(tween(durationMillis = 340, delayMillis = delay, easing = AppMotion.COUIMoveEase)) { it / 2 } +
             scaleIn(
-                animationSpec = tween(durationMillis = 340, delayMillis = delay, easing = IosMotion.EaseOut),
+                animationSpec = tween(durationMillis = 340, delayMillis = delay, easing = AppMotion.COUIMoveEase),
                 initialScale = 0.96f,
                 transformOrigin = TransformOrigin(0.5f, 1f),
             ),
-        exit = fadeOut(IosMotion.fastExit(false)) +
-            slideOutVertically(IosMotion.fastExit(false)) { it / 3 },
+        exit = fadeOut(AppMotion.fastExit(false)) +
+            slideOutVertically(AppMotion.fastExit(false)) { it / 3 },
     )
 }
 
@@ -2721,10 +2721,10 @@ private fun ParagraphStyleTrack(
     onSelectStyle: (BlockStyle) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     val density = LocalDensity.current
-    val reducedMotion = NotesTheme.reducedMotion
+    val reducedMotion = AppTheme.reducedMotion
     val styles = listOf(
         BlockStyle.TITLE to "Title",
         BlockStyle.HEADING to "Heading",
@@ -2746,13 +2746,13 @@ private fun ParagraphStyleTrack(
             capsuleW.snapTo(w)
             capsulePlaced = true
         } else {
-            launch { capsuleX.animateTo(x, IosMotion.standardSpring(false)) }
-            launch { capsuleW.animateTo(w, IosMotion.standardSpring(false)) }
+            launch { capsuleX.animateTo(x, AppMotion.standardSpring(false)) }
+            launch { capsuleW.animateTo(w, AppMotion.standardSpring(false)) }
         }
     }
     val capsuleAlpha by animateFloatAsState(
         targetValue = if (target != null) 1f else 0f,
-        animationSpec = IosMotion.fastFade(reducedMotion),
+        animationSpec = AppMotion.fastFade(reducedMotion),
         label = "ParagraphStyleCapsule",
     )
 
@@ -2765,7 +2765,7 @@ private fun ParagraphStyleTrack(
                     .height(34.dp)
                     .graphicsLayer { alpha = capsuleAlpha }
                     .liquidGlassSurface(
-                        shape = IosShapes.Pill,
+                        shape = CouiShapes.Pill,
                         style = LiquidSurfaceStyle.Clear,
                         tintColor = selectedTint,
                         tintAlpha = if (colors.isDark) 0.24f else 0.30f,
@@ -2793,18 +2793,18 @@ private fun ParagraphStyleTrack(
                     else -> typography.subheadline.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal)
                 }
                 val restColor = if (style == BlockStyle.SUBHEADING) colors.labelSecondary else colors.labelPrimary
-                IosButtonGroupItem(
+                CouiGlassButtonGroupItem(
                     onClick = { onSelectStyle(style) },
                     modifier = Modifier
                         .height(34.dp)
                         .onPlaced { coords ->
                             itemBounds[style] = coords.positionInParent().x to coords.size.width.toFloat()
                         },
-                    shape = IosShapes.Pill,
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = label,
-                        style = baseStyle.copy(color = if (selected) colors.accentGold else restColor),
+                        style = baseStyle.copy(color = if (selected) colors.primary else restColor),
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 9.dp),
                     )

@@ -87,10 +87,10 @@ import androidx.compose.ui.unit.dp
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.SketchPoint
 import com.notedpad.app.data.model.SketchStroke
-import com.notedpad.app.ui.components.IosButtonGroup
-import com.notedpad.app.ui.components.IosButtonGroupItem
-import com.notedpad.app.ui.components.IosButtonGroupSeparator
-import com.notedpad.app.ui.components.IosMotion
+import com.notedpad.app.ui.components.CouiGlassButtonGroup
+import com.notedpad.app.ui.components.CouiGlassButtonGroupItem
+import com.notedpad.app.ui.components.CouiGlassButtonGroupSeparator
+import com.notedpad.app.ui.theme.AppMotion
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -99,19 +99,19 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.notedpad.app.ui.components.IosDialogContainer
-import com.notedpad.app.ui.components.IosPillButton
+import com.notedpad.app.ui.components.CouiDialogContainer
+import com.notedpad.app.ui.components.CouiGlassPillButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.notedpad.app.ui.components.IosPlainPanel
-import com.notedpad.app.ui.components.IosRangeSlider
-import com.notedpad.app.ui.components.IosRowHeights
-import com.notedpad.app.ui.components.IosSegmentedTabs
-import com.notedpad.app.ui.components.IosShapes
-import com.notedpad.app.ui.components.IosSurfaceCard
+import com.notedpad.app.ui.components.CouiPlainPanel
+import com.notedpad.app.ui.components.CouiRangeSlider
+import com.notedpad.app.ui.theme.CouiRowHeights
+import com.notedpad.app.ui.components.CouiSegmentedTabs
+import com.notedpad.app.ui.theme.CouiShapes
+import com.notedpad.app.ui.components.CouiGlassCard
 import com.notedpad.app.ui.components.LocalLiquidBackdrop
 import com.notedpad.app.ui.theme.NotesIcons
-import com.notedpad.app.ui.theme.NotesTheme
+import com.notedpad.app.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -271,10 +271,10 @@ fun InlineTableBlockView(
     onConvertToText: () -> Unit,
     onDeleteTable: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     val shape = RoundedCornerShape(12.dp)
-    val borderColor = if (isFocused) colors.accentGold.copy(alpha = 0.72f) else colors.separator
+    val borderColor = if (isFocused) colors.primary.copy(alpha = 0.72f) else colors.separator
 
     Column(
         modifier = Modifier
@@ -332,7 +332,7 @@ fun InlineTableBlockView(
                                     color = colors.labelPrimary,
                                     fontWeight = if (rIdx == 0) FontWeight.SemiBold else FontWeight.Normal,
                                 ),
-                                cursorBrush = SolidColor(colors.accentGold),
+                                cursorBrush = SolidColor(colors.primary),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .onFocusChanged { if (it.isFocused) onFocus() },
@@ -354,20 +354,20 @@ fun InlineTableBlockView(
 
         if (isFocused) {
             val cols = block.rows.firstOrNull()?.size ?: 0
-            IosButtonGroup(
-                height = IosRowHeights.Medium,
+            CouiGlassButtonGroup(
+                height = CouiRowHeights.Medium,
                 horizontalPadding = 4.dp,
                 contentDescription = "Table Tools",
             ) {
                 TableGroupItem("+ Row", onClick = onAddRow)
                 TableGroupItem("− Row", enabled = block.rows.size > 1, onClick = onRemoveRow)
-                IosButtonGroupSeparator(height = 16.dp)
+                CouiGlassButtonGroupSeparator(height = 16.dp)
                 TableGroupItem("+ Col", enabled = cols < 5, onClick = onAddColumn)
                 TableGroupItem("− Col", enabled = cols > 1, onClick = onRemoveColumn)
-                IosButtonGroupSeparator(height = 16.dp)
+                CouiGlassButtonGroupSeparator(height = 16.dp)
                 TableGroupItem("Text", onClick = onConvertToText)
-                IosButtonGroupSeparator(height = 16.dp)
-                IosButtonGroupItem(
+                CouiGlassButtonGroupSeparator(height = 16.dp)
+                CouiGlassButtonGroupItem(
                     onClick = onDeleteTable,
                     modifier = Modifier.height(34.dp),
                 ) {
@@ -391,9 +391,9 @@ private fun TableGroupItem(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
-    IosButtonGroupItem(
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
+    CouiGlassButtonGroupItem(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.height(34.dp),
@@ -416,8 +416,8 @@ fun InlineImageBlockView(
     onCaptionChange: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     val bitmap by produceState<ImageBitmap?>(initialValue = null, block.filePath) {
         value = NoteMediaStorage.loadDownsampledBitmap(block.filePath)
     }
@@ -461,12 +461,12 @@ fun InlineImageBlockView(
                 }
             }
 
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = onDelete,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .size(IosRowHeights.Small),
+                    .size(CouiRowHeights.Small),
                 shape = CircleShape,
                 containerColor = Color.Black.copy(alpha = 0.55f),
                 backdrop = photoBackdrop,
@@ -484,7 +484,7 @@ fun InlineImageBlockView(
             value = block.caption,
             onValueChange = onCaptionChange,
             textStyle = typography.footnote.copy(color = colors.labelSecondary),
-            cursorBrush = SolidColor(colors.accentGold),
+            cursorBrush = SolidColor(colors.primary),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
@@ -509,11 +509,11 @@ fun InlineSketchBlockView(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
-    val shape = RoundedCornerShape(14.dp)
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
+    val shape = CouiShapes.Control
 
-    val sketchBg = if (colors.isDark) Color(0xFF161618) else Color(0xFFFCFBF8)
+    val sketchBg = if (colors.isDark) Color(0xFF141518) else Color(0xFFFFFFFF)
     val sketchCardBackdrop = rememberLayerBackdrop {
         drawRect(sketchBg)
         drawContent()
@@ -541,7 +541,7 @@ fun InlineSketchBlockView(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(10.dp)
-                .clip(IosShapes.Pill)
+                .clip(CouiShapes.Pill)
                 .background(
                     if (colors.isDark) Color.White.copy(alpha = 0.14f)
                     else Color.Black.copy(alpha = 0.08f),
@@ -549,7 +549,7 @@ fun InlineSketchBlockView(
                 .border(
                     width = 0.5.dp,
                     color = colors.separator.copy(alpha = 0.45f),
-                    shape = IosShapes.Pill,
+                    shape = CouiShapes.Pill,
                 ),
         ) {
             BasicText(
@@ -562,12 +562,12 @@ fun InlineSketchBlockView(
             )
         }
 
-        IosPillButton(
+        CouiGlassPillButton(
             onClick = onDelete,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(10.dp)
-                .size(IosRowHeights.Small),
+                .size(CouiRowHeights.Small),
             shape = CircleShape,
             backdrop = sketchCardBackdrop,
         ) {
@@ -597,8 +597,8 @@ fun NoteSketchOverlay(
     onDismiss: () -> Unit,
     onSave: (List<SketchStroke>) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
 
     val strokes = remember(initialStrokes) { mutableStateListOf<SketchStroke>().apply { addAll(initialStrokes) } }
     val undoStack = remember { mutableStateListOf<List<SketchStroke>>() }
@@ -621,12 +621,12 @@ fun NoteSketchOverlay(
 
     val palette = remember(colors.isDark) {
         listOf(
-            if (colors.isDark) 0xFFFFFFFFL else 0xFF1C1C1EL,
-            0xFFD6A015L,
-            0xFF3478F6L,
-            0xFFFF3B30L,
-            0xFF34C759L,
-            0xFFAF52DEL,
+            if (colors.isDark) 0xFFFFFFFFL else 0xFF18191DL,
+            0xFF0080FFL,
+            0xFFFF7700L,
+            0xFFEB3B2FL,
+            0xFF00BD13L,
+            0xFFA723FFL,
         )
     }
     var selectedColorArgb by remember { mutableStateOf(palette.first()) }
@@ -640,7 +640,7 @@ fun NoteSketchOverlay(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val overlayBg = if (colors.isDark) Color(0xFF121214) else Color(0xFFFCFBF8)
+    val overlayBg = if (colors.isDark) Color(0xFF0B0C0E) else Color(0xFFF7F8FA)
     val sketchBackdrop = rememberLayerBackdrop {
         drawRect(overlayBg)
         drawContent()
@@ -765,10 +765,10 @@ fun NoteSketchOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = onDismiss,
-                    modifier = Modifier.height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                    modifier = Modifier.height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Cancel",
@@ -783,7 +783,7 @@ fun NoteSketchOverlay(
                 ) {
                     val canUndo = undoStack.isNotEmpty()
                     val canRedo = redoStack.isNotEmpty()
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             if (canUndo) {
                                 redoStack.add(strokes.toList())
@@ -793,19 +793,19 @@ fun NoteSketchOverlay(
                             }
                         },
                         enabled = canUndo,
-                        modifier = Modifier.size(IosRowHeights.Medium),
+                        modifier = Modifier.size(CouiRowHeights.Medium),
                         shape = CircleShape,
                     ) {
                         Image(
                             imageVector = NotesIcons.Undo,
                             contentDescription = "Undo Stroke",
                             colorFilter = ColorFilter.tint(
-                                if (canUndo) colors.accentGold else colors.labelPrimary,
+                                if (canUndo) colors.primary else colors.labelPrimary,
                             ),
                             modifier = Modifier.size(19.dp),
                         )
                     }
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             if (canRedo) {
                                 undoStack.add(strokes.toList())
@@ -815,19 +815,19 @@ fun NoteSketchOverlay(
                             }
                         },
                         enabled = canRedo,
-                        modifier = Modifier.size(IosRowHeights.Medium),
+                        modifier = Modifier.size(CouiRowHeights.Medium),
                         shape = CircleShape,
                     ) {
                         Image(
                             imageVector = NotesIcons.Redo,
                             contentDescription = "Redo Stroke",
                             colorFilter = ColorFilter.tint(
-                                if (canRedo) colors.accentGold else colors.labelPrimary,
+                                if (canRedo) colors.primary else colors.labelPrimary,
                             ),
                             modifier = Modifier.size(19.dp),
                         )
                     }
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = {
                             if (strokes.isNotEmpty()) {
                                 pushSketchSnapshot()
@@ -835,7 +835,7 @@ fun NoteSketchOverlay(
                             }
                         },
                         enabled = strokes.isNotEmpty(),
-                        modifier = Modifier.size(IosRowHeights.Medium),
+                        modifier = Modifier.size(CouiRowHeights.Medium),
                         shape = CircleShape,
                     ) {
                         Image(
@@ -847,15 +847,15 @@ fun NoteSketchOverlay(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                    IosPillButton(
+                    CouiGlassPillButton(
                         onClick = { onSave(strokes.toList()) },
-                        modifier = Modifier.height(IosRowHeights.Medium),
-                        shape = IosShapes.Pill,
+                        modifier = Modifier.height(CouiRowHeights.Medium),
+                        shape = CouiShapes.Pill,
                     ) {
                         BasicText(
                             text = "Done",
                             style = typography.headline.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -864,13 +864,13 @@ fun NoteSketchOverlay(
                 }
             }
 
-            IosPlainPanel(
+            CouiPlainPanel(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .then(chromeModifier)
                     .padding(bottom = navBottom + 14.dp, start = 16.dp, end = 16.dp)
                     .fillMaxWidth(),
-                shape = IosShapes.Sheet,
+                shape = CouiShapes.Sheet,
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -883,14 +883,14 @@ fun NoteSketchOverlay(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IosSegmentedTabs(
+                        CouiSegmentedTabs(
                             items = tools,
                             selectedIndex = tools.indexOf(selectedTool),
                             onSelect = { selectedTool = tools[it] },
                             labelOf = { it.label },
                             modifier = Modifier.weight(1f),
                         )
-                        IosPillButton(
+                        CouiGlassPillButton(
                             onClick = {
                                 if (zoomScale > 1.05f) {
                                     zoomScale = 1f
@@ -900,13 +900,13 @@ fun NoteSketchOverlay(
                                     snapLines = !snapLines
                                 }
                             },
-                            modifier = Modifier.height(IosRowHeights.Medium),
-                            shape = IosShapes.Pill,
+                            modifier = Modifier.height(CouiRowHeights.Medium),
+                            shape = CouiShapes.Pill,
                         ) {
                             BasicText(
                                 text = if (zoomScale > 1.05f) "${"%.1f".format(zoomScale)}×" else "Snap",
                                 style = typography.caption.copy(
-                                    color = if (snapLines || zoomScale > 1.05f) colors.accentGold else colors.labelSecondary,
+                                    color = if (snapLines || zoomScale > 1.05f) colors.primary else colors.labelSecondary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -915,7 +915,7 @@ fun NoteSketchOverlay(
                     }
 
                     if (selectedTool != SketchTool.ERASER) {
-                        IosRangeSlider(
+                        CouiRangeSlider(
                             value = activeStrokeWidth,
                             onValueChange = { updated ->
                                 if (selectedTool == SketchTool.HIGHLIGHTER) {
@@ -948,7 +948,7 @@ fun NoteSketchOverlay(
                                     .background(Color(argb))
                                     .border(
                                         width = if (selected) 2.5.dp else 1.dp,
-                                        color = if (selected) colors.accentGold else colors.separator,
+                                        color = if (selected) colors.primary else colors.separator,
                                         shape = CircleShape,
                                     )
                                     .clickable {
@@ -971,7 +971,7 @@ fun NoteSketchOverlay(
                                 .background(Brush.sweepGradient(SketchHueStops))
                                 .border(
                                     width = if (customRingSelected) 2.5.dp else 0.dp,
-                                    color = if (customRingSelected) colors.accentGold else Color.Transparent,
+                                    color = if (customRingSelected) colors.primary else Color.Transparent,
                                     shape = CircleShape,
                                 )
                                 .clickable {
@@ -995,13 +995,13 @@ fun NoteSketchOverlay(
                         }
                     }
 
-                    val reducedMotion = NotesTheme.reducedMotion
+                    val reducedMotion = AppTheme.reducedMotion
                     AnimatedVisibility(
                         visible = showColorPicker && selectedTool != SketchTool.ERASER,
-                        enter = fadeIn(IosMotion.fastFade(reducedMotion)) +
-                            expandVertically(IosMotion.standardSpring(reducedMotion)),
-                        exit = fadeOut(IosMotion.fastExit(reducedMotion)) +
-                            shrinkVertically(IosMotion.fastExit(reducedMotion)),
+                        enter = fadeIn(AppMotion.fastFade(reducedMotion)) +
+                            expandVertically(AppMotion.standardSpring(reducedMotion)),
+                        exit = fadeOut(AppMotion.fastExit(reducedMotion)) +
+                            shrinkVertically(AppMotion.fastExit(reducedMotion)),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1187,15 +1187,15 @@ fun ScanPreviewDialog(
     onCancel: () -> Unit,
     onSave: (mode: ScanEnhanceMode, rotationDeg: Int) -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     var mode by remember(scanUri) { mutableStateOf(ScanEnhanceMode.DOCUMENT) }
     var rotationDeg by remember(scanUri) { mutableStateOf(0) }
     val previewBitmap by produceState<ImageBitmap?>(initialValue = null, scanUri, mode, rotationDeg) {
         value = NoteMediaStorage.renderScanPreviewBitmap(context, scanUri, mode, rotationDeg)
     }
 
-    IosDialogContainer(
+    CouiDialogContainer(
         horizontalPadding = 16.dp,
         scrimMaxAlpha = 0.60f,
         onDismiss = onCancel,
@@ -1216,15 +1216,15 @@ fun ScanPreviewDialog(
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = { rotationDeg = (rotationDeg + 90) % 360 },
-                    modifier = Modifier.height(IosRowHeights.Small),
-                    shape = IosShapes.Pill,
+                    modifier = Modifier.height(CouiRowHeights.Small),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Rotate 90°",
                         style = typography.caption.copy(
-                            color = colors.accentGold,
+                            color = colors.primary,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -1256,7 +1256,7 @@ fun ScanPreviewDialog(
                 }
             }
 
-            IosSegmentedTabs(
+            CouiSegmentedTabs(
                 items = ScanEnhanceMode.entries,
                 selectedIndex = ScanEnhanceMode.entries.indexOf(mode),
                 onSelect = { idx -> mode = ScanEnhanceMode.entries[idx] },
@@ -1267,27 +1267,27 @@ fun ScanPreviewDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = dismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
                 ) {
                     BasicText(
                         text = "Retake / Discard",
                         style = typography.callout.copy(color = colors.labelSecondary),
                     )
                 }
-                IosPillButton(
+                CouiGlassPillButton(
                     onClick = {
                         onSave(mode, rotationDeg)
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(IosRowHeights.Medium),
-                    shape = IosShapes.Pill,
-                    containerColor = colors.accentGold.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
+                        .height(CouiRowHeights.Medium),
+                    shape = CouiShapes.Pill,
+                    containerColor = colors.primary.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
                 ) {
                     BasicText(
                         text = "Insert Scan",
@@ -1308,8 +1308,8 @@ fun InlineAudioBlockView(
     onUpdateTranscript: (String) -> Unit = {},
     onDelete: () -> Unit,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
     var isPlaying by remember(block.filePath) { mutableStateOf(false) }
     var progress by remember(block.filePath) { mutableFloatStateOf(0f) }
     var positionMs by remember(block.filePath) { mutableLongStateOf(0L) }
@@ -1337,11 +1337,11 @@ fun InlineAudioBlockView(
         }
     }
 
-    IosPlainPanel(
+    CouiPlainPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        shape = IosShapes.Card,
+        shape = CouiShapes.Card,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1351,7 +1351,7 @@ fun InlineAudioBlockView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = {
                     val current = player
                     if (isPlaying && current != null) {
@@ -1362,7 +1362,7 @@ fun InlineAudioBlockView(
                         isPlaying = true
                     } else {
                         val file = File(block.filePath)
-                        if (!file.exists()) return@IosPillButton
+                        if (!file.exists()) return@CouiGlassPillButton
                         val created = runCatching {
                             MediaPlayer().apply {
                                 setDataSource(file.absolutePath)
@@ -1387,7 +1387,7 @@ fun InlineAudioBlockView(
                 Image(
                     imageVector = if (isPlaying) NotesIcons.Pause else NotesIcons.Play,
                     contentDescription = if (isPlaying) "Pause Audio" else "Play Audio",
-                    colorFilter = ColorFilter.tint(colors.accentGold),
+                    colorFilter = ColorFilter.tint(colors.primary),
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -1415,7 +1415,7 @@ fun InlineAudioBlockView(
                         BasicText(
                             text = if (showTranscript) "Hide text" else "Transcript",
                             style = typography.caption.copy(
-                                color = colors.accentGold,
+                                color = colors.primary,
                                 fontWeight = FontWeight.Medium,
                             ),
                             modifier = Modifier.clickable { showTranscript = !showTranscript },
@@ -1440,12 +1440,12 @@ fun InlineAudioBlockView(
                             .fillMaxWidth(progress.coerceIn(0f, 1f))
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(colors.accentGold),
+                            .background(colors.primary),
                     )
                 }
             }
 
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = {
                     runCatching {
                         player?.stop()
@@ -1476,7 +1476,7 @@ fun InlineAudioBlockView(
                     value = block.transcript,
                     onValueChange = onUpdateTranscript,
                     textStyle = typography.footnote.copy(color = colors.labelSecondary),
-                    cursorBrush = SolidColor(colors.accentGold),
+                    cursorBrush = SolidColor(colors.primary),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
@@ -1510,11 +1510,11 @@ fun AudioRecordBar(
     onStopAndSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = NotesTheme.colors
-    val typography = NotesTheme.typography
-    IosPlainPanel(
+    val colors = AppTheme.colors
+    val typography = AppTheme.typography
+    CouiPlainPanel(
         modifier = modifier.fillMaxWidth(),
-        shape = IosShapes.Card,
+        shape = CouiShapes.Card,
     ) {
         Column(
             modifier = Modifier
@@ -1566,10 +1566,10 @@ fun AudioRecordBar(
                     }
                 }
             }
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = onCancel,
                 modifier = Modifier.height(34.dp),
-                shape = IosShapes.Pill,
+                shape = CouiShapes.Pill,
             ) {
                 BasicText(
                     text = "Cancel",
@@ -1577,11 +1577,11 @@ fun AudioRecordBar(
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
             }
-            IosPillButton(
+            CouiGlassPillButton(
                 onClick = onStopAndSave,
                 modifier = Modifier.height(34.dp),
-                shape = IosShapes.Pill,
-                containerColor = colors.accentGold,
+                shape = CouiShapes.Pill,
+                containerColor = colors.primary,
             ) {
                 BasicText(
                     text = "Save",
