@@ -83,7 +83,6 @@ Unit tests under `app/src/test/kotlin/com/notedpad/app/` cover the editor engine
 
 ## Credits
 
-- Created by [Achmadh7](https://github.com/Achmadh7/Notes).
 - Visual system, `SystemColors`, `GlassMaterialProvider` recipes (`Regular`, `Clear`, `LiquidLens`, `Frosted`, `Tinted`), `63x28dp` switch proportions, `ScrollEdgeEffect` pocket mask, `FlexInteraction`, and `Spring::fromResponse` physics come from [UiUi](https://github.com/ktiays/UiUi) by [ktiays](https://github.com/ktiays).
 - Underlying Android offscreen backdrop capture, AGSL `RuntimeShader` refraction, GPU `layerBlock` press/drag physics, and G2 continuous shapes use [AndroidLiquidGlass (`backdrop`)](https://github.com/Kyant0/AndroidLiquidGlass) and [Shapes](https://github.com/Kyant0/Shapes) by [Kyant0](https://github.com/Kyant0).
 - Built with [Kotlin](https://kotlinlang.org/), [Jetpack Compose](https://developer.android.com/compose), AndroidX (`core-ktx`, `activity-compose`, `lifecycle`, `navigation-compose`), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), and [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), and tested with [JUnit 4](https://junit.org/junit4/).
