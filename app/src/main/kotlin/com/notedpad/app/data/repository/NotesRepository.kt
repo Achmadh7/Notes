@@ -227,6 +227,7 @@ class NotesRepository(
         folderId: String = "",
         blocks: List<NoteBlock>,
         paperStyle: PaperStyle = PaperStyle.BLANK,
+        startStyle: BlockStyle = BlockStyle.TITLE,
     ): Note {
         val resolvedFolderId = resolveWritableFolderId(folderId)
         val now = clock()
@@ -234,10 +235,14 @@ class NotesRepository(
             id = "note_${UUID.randomUUID()}",
             folderId = resolvedFolderId,
             blocks = blocks.ifEmpty {
-                listOf(
-                    NoteBlock.TextBlock(style = BlockStyle.TITLE, text = ""),
-                    NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
-                )
+                if (startStyle == BlockStyle.BODY) {
+                    listOf(NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""))
+                } else {
+                    listOf(
+                        NoteBlock.TextBlock(style = startStyle, text = ""),
+                        NoteBlock.TextBlock(style = BlockStyle.BODY, text = ""),
+                    )
+                }
             },
             isPinned = false,
             paperStyle = paperStyle,
@@ -250,8 +255,17 @@ class NotesRepository(
         return note
     }
 
-    fun createNote(folderId: String, paperStyle: PaperStyle = PaperStyle.BLANK): Note =
-        createNoteWithBlocks(folderId = folderId, blocks = emptyList(), paperStyle = paperStyle)
+    fun createNote(
+        folderId: String,
+        paperStyle: PaperStyle = PaperStyle.BLANK,
+        startStyle: BlockStyle = BlockStyle.TITLE,
+    ): Note =
+        createNoteWithBlocks(
+            folderId = folderId,
+            blocks = emptyList(),
+            paperStyle = paperStyle,
+            startStyle = startStyle,
+        )
 
     fun saveNote(note: Note) {
         if (note.isEffectivelyEmpty() && note.deletedAt == null) {

@@ -92,7 +92,7 @@ fun Modifier.uiUiGlassSurface(
         val rim = when {
             style == UiUiGlassStyle.Tinted -> Color.White.copy(alpha = if (isDark) 0.28f else 0.42f)
             isDark -> Color.White.copy(alpha = 0.20f)
-            else -> colors.separator.copy(alpha = 0.55f)
+            else -> colors.separator.copy(alpha = 0.42f)
         }
         return this
             .let { mod -> if (layerBlock != null) mod.graphicsLayer(layerBlock) else mod }
@@ -231,8 +231,8 @@ fun Modifier.uiUiGlassSurface(
                 val sizeRatio = ((shorterDp - 64f) / 40f).coerceIn(0f, 1f)
                 val defaultTint = when (style) {
                     UiUiGlassStyle.Clear -> if (isDark) 0.18f else 0.36f
-                    UiUiGlassStyle.Regular -> if (isDark) lerp(0.38f, 0.52f, sizeRatio) else 0.62f
-                    UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.60f
+                    UiUiGlassStyle.Regular -> if (isDark) lerp(0.38f, 0.52f, sizeRatio) else 0.56f
+                    UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.52f
                     UiUiGlassStyle.Frosted -> if (isDark) 0.68f else 0.86f
                     UiUiGlassStyle.Tinted -> 0.66f
                 }

@@ -246,4 +246,21 @@ class NotesRepositoryTest {
         assertEquals(1, repo.collectAttachments(unlockedNoteIds = emptySet()).size)
         assertEquals(2, repo.collectAttachments(unlockedNoteIds = setOf(n2.id)).size)
     }
+
+    @Test
+    fun `createNote respects new note startStyle`() {
+        val repo = NotesRepository(InMemoryNoteStorage(baseFolders()), clock = { now })
+
+        val headingNote = repo.createNote(SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID, startStyle = BlockStyle.HEADING)
+        assertEquals(
+            listOf(BlockStyle.HEADING, BlockStyle.BODY),
+            headingNote.blocks.map { (it as NoteBlock.TextBlock).style },
+        )
+
+        val bodyNote = repo.createNote(SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID, startStyle = BlockStyle.BODY)
+        assertEquals(
+            listOf(BlockStyle.BODY),
+            bodyNote.blocks.map { (it as NoteBlock.TextBlock).style },
+        )
+    }
 }

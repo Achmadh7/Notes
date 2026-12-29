@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.notedpad.app.data.local.AppPreferences
+import com.notedpad.app.data.local.AppSettings
 import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.NoteBlock
 import com.notedpad.app.data.model.PaperStyle
@@ -25,11 +26,14 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -95,6 +99,7 @@ fun NotedpadApp(
                 val created = repository.createNote(
                     folderId = "",
                     paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+                    startStyle = appPreferences?.settings?.value?.newNoteStartStyle ?: BlockStyle.TITLE,
                 )
                 navController.navigate(Routes.editor(created.id))
             }
@@ -152,6 +157,8 @@ fun NotedpadApp(
     val overlayController = remember { UiUiOverlayController() }
     val toastController = rememberUiUiToastController()
     val colors = UiUiTheme.colors
+    val settingsFlow = remember(appPreferences) { appPreferences?.settings ?: MutableStateFlow(AppSettings()) }
+    val appSettings by settingsFlow.collectAsStateWithLifecycle()
     val rootBg = colors.groupedBackground
     val rootBackdrop = rememberLayerBackdrop {
         drawRect(rootBg)
@@ -305,6 +312,7 @@ fun NotedpadApp(
                     onShowInFolder = { destFolderId ->
                         navController.navigate(Routes.notesList(destFolderId))
                     },
+                    forceLightPaper = colors.isDark && appSettings.useLightEditorPaper,
                 )
                 }
             }

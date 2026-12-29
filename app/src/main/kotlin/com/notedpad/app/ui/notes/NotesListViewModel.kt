@@ -3,6 +3,7 @@ package com.notedpad.app.ui.notes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.notedpad.app.data.local.AppPreferences
+import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteBucketer
@@ -249,6 +250,7 @@ class NotesListViewModel(
     fun createNewNote(): Note = repository.createNote(
         folderId = folderId,
         paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+        startStyle = appPreferences?.settings?.value?.newNoteStartStyle ?: BlockStyle.TITLE,
     )
 
     fun togglePin(noteId: String) = repository.togglePin(noteId)

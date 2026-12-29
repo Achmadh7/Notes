@@ -60,10 +60,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -79,6 +81,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +91,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notedpad.app.data.local.AppSettings
+import com.notedpad.app.data.local.AppThemeMode
+import com.notedpad.app.data.local.NEW_NOTE_START_STYLES
+import com.notedpad.app.data.local.startStyleLabel
+import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
@@ -122,6 +129,9 @@ import com.notedpad.app.ui.components.appSharedBounds
 import com.notedpad.app.ui.components.uiUiAmbientCanvas
 import com.notedpad.app.ui.components.uiUiScrollEdgeEffect
 import com.notedpad.app.ui.editor.NoteAudioStorage
+import com.notedpad.app.ui.lock.BiometricUnlockHelper
+import com.notedpad.app.ui.lock.PinDialog
+import com.notedpad.app.ui.lock.PinPromptMode
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.UiUiTheme
 
@@ -147,6 +157,10 @@ fun FoldersScreen(
     var showCreateFolderDialog by remember { mutableStateOf(false) }
     var showAttachmentsDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var settingsPinMode by remember { mutableStateOf<PinPromptMode?>(null) }
+    var settingsPinAfterVerify by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val context = LocalContext.current
+    val biometricAvailable = remember(context) { BiometricUnlockHelper.isAvailable(context) }
     var renamingFolder by remember { mutableStateOf<Folder?>(null) }
     // Hold a folder -> context menu next to it. Bounds in a plain map so scrolling doesn't recompose.
     var contextMenuFolder by remember { mutableStateOf<Folder?>(null) }
@@ -869,15 +883,69 @@ fun FoldersScreen(
         NotesSettingsDialog(
             settings = state.settings,
             hasPasscode = state.hasPasscode,
+            biometricAvailable = biometricAvailable,
+            biometricEnabled = state.biometricEnabled,
+            onSelectThemeMode = viewModel::setThemeMode,
+            onToggleLightEditorPaper = viewModel::setUseLightEditorPaper,
             onSelectSortOrder = viewModel::setDefaultSortOrder,
             onSelectPaperStyle = viewModel::setDefaultPaperStyle,
+            onSelectNewNoteStartStyle = viewModel::setNewNoteStartStyle,
             onToggleAutoSortChecklist = viewModel::setAutoSortChecklist,
             onToggleGroupByDate = viewModel::setGroupByDate,
+            onToggleBiometric = viewModel::setBiometricEnabled,
+            onSetPasscode = {
+                settingsPinAfterVerify = null
+                settingsPinMode = PinPromptMode.SETUP
+            },
+            onChangePasscode = {
+                settingsPinAfterVerify = { settingsPinMode = PinPromptMode.SETUP }
+                settingsPinMode = PinPromptMode.UNLOCK
+            },
             onClearPasscode = {
-                viewModel.clearPasscode()
-                toastController.show(title = "Passcode cleared")
+                settingsPinAfterVerify = {
+                    viewModel.clearPasscode()
+                    toastController.show(title = "Passcode cleared")
+                }
+                settingsPinMode = PinPromptMode.REMOVE_LOCK
             },
             onDismiss = { showSettingsDialog = false },
+        )
+    }
+
+    val activeSettingsPinMode = settingsPinMode
+    if (activeSettingsPinMode != null) {
+        val runVerifiedAction: () -> Unit = {
+            val next = settingsPinAfterVerify
+            settingsPinMode = null
+            settingsPinAfterVerify = null
+            next?.invoke()
+        }
+        PinDialog(
+            mode = activeSettingsPinMode,
+            biometricAvailable = biometricAvailable,
+            biometricEnabled = state.biometricEnabled,
+            onVerifyPin = viewModel::verifyPasscode,
+            getLockoutSeconds = viewModel::lockoutRemainingSeconds,
+            onSetupComplete = { pin, enableBio ->
+                viewModel.setupPasscode(pin, enableBio)
+                settingsPinMode = null
+                settingsPinAfterVerify = null
+                toastController.show(title = "Passcode saved")
+            },
+            onUnlockSuccess = runVerifiedAction,
+            onRequestBiometric = {
+                BiometricUnlockHelper.authenticate(
+                    context = context,
+                    title = "Verify Passcode",
+                    subtitle = "Confirm identity to update note lock settings.",
+                    onSuccess = runVerifiedAction,
+                    onFallbackToPasscode = {},
+                )
+            },
+            onDismiss = {
+                settingsPinMode = null
+                settingsPinAfterVerify = null
+            },
         )
     }
     }
@@ -1702,10 +1770,18 @@ private fun AttachmentsBrowserDialog(
 private fun NotesSettingsDialog(
     settings: AppSettings,
     hasPasscode: Boolean,
+    biometricAvailable: Boolean,
+    biometricEnabled: Boolean,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onToggleLightEditorPaper: (Boolean) -> Unit,
     onSelectSortOrder: (NoteSortOrder) -> Unit,
     onSelectPaperStyle: (PaperStyle) -> Unit,
+    onSelectNewNoteStartStyle: (BlockStyle) -> Unit,
     onToggleAutoSortChecklist: (Boolean) -> Unit,
     onToggleGroupByDate: (Boolean) -> Unit,
+    onToggleBiometric: (Boolean) -> Unit,
+    onSetPasscode: () -> Unit,
+    onChangePasscode: () -> Unit,
     onClearPasscode: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1718,7 +1794,9 @@ private fun NotesSettingsDialog(
         onDismiss = onDismiss,
     ) { dismiss ->
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -1753,6 +1831,38 @@ private fun NotesSettingsDialog(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BasicText(
+                    text = "APPEARANCE",
+                    style = typography.caption.copy(
+                        color = colors.labelSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                UiUiSegmentedControl(
+                    items = AppThemeMode.entries,
+                    selectedIndex = AppThemeMode.entries.indexOf(settings.themeMode),
+                    onSelect = { idx -> onSelectThemeMode(AppThemeMode.entries[idx]) },
+                    labelOf = { it.label },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Light Note Background",
+                    style = typography.callout.copy(color = colors.labelPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                UiUiSwitch(
+                    checked = settings.useLightEditorPaper,
+                    onCheckedChange = onToggleLightEditorPaper,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BasicText(
                     text = "DEFAULT SORT ORDER",
                     style = typography.caption.copy(
                         color = colors.labelSecondary,
@@ -1782,6 +1892,14 @@ private fun NotesSettingsDialog(
                     labelOf = { it.label },
                 )
             }
+
+            UiUiSelectDropdown(
+                options = NEW_NOTE_START_STYLES.map { UiUiSelectOption(it, it.startStyleLabel()) },
+                selectedValue = settings.newNoteStartStyle,
+                onSelect = onSelectNewNoteStartStyle,
+                label = "NEW NOTES START WITH",
+                triggerHeight = UiUiMetrics.RowLarge,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1815,22 +1933,84 @@ private fun NotesSettingsDialog(
                 )
             }
 
-            if (hasPasscode) {
-                UiUiButton(
-                    onClick = onClearPasscode,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(UiUiMetrics.RowMedium),
-                    shape = UiUiShapes.Pill,
-                    containerColor = colors.destructiveRed.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
-                ) {
-                    BasicText(
-                        text = "Clear Notes Passcode",
-                        style = typography.callout.copy(
-                            color = colors.destructiveRed,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
+            UiUiHairlineDivider(startInset = 0.dp, endInset = 0.dp)
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BasicText(
+                    text = "PASSCODE & LOCK",
+                    style = typography.caption.copy(
+                        color = colors.labelSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+
+                if (!hasPasscode) {
+                    UiUiButton(
+                        onClick = onSetPasscode,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = UiUiShapes.Pill,
+                    ) {
+                        BasicText(
+                            text = "Set Passcode",
+                            style = typography.callout.copy(
+                                color = colors.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                } else {
+                    if (biometricAvailable) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                text = "Unlock with Biometrics",
+                                style = typography.callout.copy(color = colors.labelPrimary),
+                                modifier = Modifier.weight(1f),
+                            )
+                            UiUiSwitch(
+                                checked = biometricEnabled,
+                                onCheckedChange = onToggleBiometric,
+                            )
+                        }
+                    }
+
+                    UiUiButton(
+                        onClick = onChangePasscode,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = UiUiShapes.Pill,
+                    ) {
+                        BasicText(
+                            text = "Change Passcode",
+                            style = typography.callout.copy(
+                                color = colors.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+
+                    UiUiButton(
+                        onClick = onClearPasscode,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = UiUiShapes.Pill,
+                        containerColor = colors.destructiveRed.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
+                    ) {
+                        BasicText(
+                            text = "Clear Notes Passcode",
+                            style = typography.callout.copy(
+                                color = colors.destructiveRed,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
                 }
             }
         }

@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.local.AppSettings
+import com.notedpad.app.data.local.AppThemeMode
+import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
+import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteSortOrder
@@ -62,6 +65,8 @@ private data class FoldersExtras(
     val selecting: Boolean,
     val selected: Set<String>,
     val settings: AppSettings,
+    val hasPasscode: Boolean = false,
+    val biometricEnabled: Boolean = false,
 )
 
 class FoldersViewModel(
@@ -121,6 +126,10 @@ class FoldersViewModel(
             FoldersExtras(f, u, c, s, ids, AppSettings())
         }.combine(appPreferences?.settings ?: fallbackSettings) { ex, prefs ->
             ex.copy(settings = prefs)
+        }.combine(
+            combine(lockManager.hasPasscode, lockManager.biometricEnabled) { has, bio -> has to bio },
+        ) { ex, (has, bio) ->
+            ex.copy(hasPasscode = has, biometricEnabled = bio)
         },
     ) { state, extras ->
         val results = if (state.isSearchActive) {
@@ -141,8 +150,8 @@ class FoldersViewModel(
             recentNotes = repository.recentNotes(3),
             attachmentsCount = repository.collectAttachments(extras.unlocked).size,
             settings = extras.settings,
-            hasPasscode = lockManager.hasPasscode.value,
-            biometricEnabled = lockManager.biometricEnabled.value,
+            hasPasscode = extras.hasPasscode,
+            biometricEnabled = extras.biometricEnabled,
         )
     }.stateIn(vmScope, SharingStarted.WhileSubscribed(5_000), FoldersUiState())
 
@@ -229,12 +238,36 @@ class FoldersViewModel(
         appPreferences?.setDefaultPaperStyle(style)
     }
 
+    fun setNewNoteStartStyle(style: BlockStyle) {
+        appPreferences?.setNewNoteStartStyle(style)
+    }
+
     fun setAutoSortChecklist(enabled: Boolean) {
         appPreferences?.setAutoSortChecklist(enabled)
     }
 
     fun setGroupByDate(enabled: Boolean) {
         appPreferences?.setGroupByDate(enabled)
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        appPreferences?.setThemeMode(mode)
+    }
+
+    fun setUseLightEditorPaper(enabled: Boolean) {
+        appPreferences?.setUseLightEditorPaper(enabled)
+    }
+
+    fun verifyPasscode(pin: String): Boolean = lockManager.verifyPasscode(pin)
+
+    fun lockoutRemainingSeconds(): Int = lockManager.lockoutRemainingSeconds()
+
+    fun setupPasscode(pin: String, enableBiometric: Boolean) {
+        lockManager.setPasscode(pin, enableBiometric)
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        lockManager.setBiometricEnabled(enabled)
     }
 
     fun clearPasscode() {
@@ -252,6 +285,7 @@ class FoldersViewModel(
         return repository.createNote(
             folderId = folderId,
             paperStyle = appPreferences?.settings?.value?.defaultPaperStyle ?: PaperStyle.BLANK,
+            startStyle = appPreferences?.settings?.value?.newNoteStartStyle ?: BlockStyle.TITLE,
         )
     }
 

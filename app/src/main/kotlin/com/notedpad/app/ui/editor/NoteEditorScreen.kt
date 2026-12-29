@@ -1,6 +1,9 @@
 package com.notedpad.app.ui.editor
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.media.MediaRecorder
 import android.net.Uri
@@ -121,6 +124,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -178,6 +183,7 @@ import com.notedpad.app.ui.lock.BiometricUnlockHelper
 import com.notedpad.app.ui.lock.PinDialog
 import com.notedpad.app.ui.lock.PinPromptMode
 import com.notedpad.app.ui.notes.shareMarkdown
+import com.notedpad.app.ui.theme.LocalUiUiColors
 import com.notedpad.app.ui.theme.UiUiColors
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.UiUiTheme
@@ -198,6 +204,50 @@ private sealed interface SketchMorphSession {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun NoteEditorScreen(
+    viewModel: NoteEditorViewModel,
+    onBack: () -> Unit,
+    onOpenNote: (noteId: String) -> Unit,
+    onShowInFolder: (folderId: String) -> Unit = {},
+    forceLightPaper: Boolean = false,
+) {
+    val currentColors = UiUiTheme.colors
+    val activeColors = remember(forceLightPaper, currentColors) {
+        if (forceLightPaper) UiUiColors.light() else currentColors
+    }
+    if (forceLightPaper) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            val window = view.context.findActivity()?.window
+            val controller = window?.let { WindowInsetsControllerCompat(it, view) }
+            val prevStatus = controller?.isAppearanceLightStatusBars
+            val prevNav = controller?.isAppearanceLightNavigationBars
+            controller?.isAppearanceLightStatusBars = true
+            controller?.isAppearanceLightNavigationBars = true
+            onDispose {
+                if (prevStatus != null) controller.isAppearanceLightStatusBars = prevStatus
+                if (prevNav != null) controller.isAppearanceLightNavigationBars = prevNav
+            }
+        }
+    }
+    CompositionLocalProvider(LocalUiUiColors provides activeColors) {
+        NoteEditorScreenContent(
+            viewModel = viewModel,
+            onBack = onBack,
+            onOpenNote = onOpenNote,
+            onShowInFolder = onShowInFolder,
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
+@Composable
+private fun NoteEditorScreenContent(
     viewModel: NoteEditorViewModel,
     onBack: () -> Unit,
     onOpenNote: (noteId: String) -> Unit,

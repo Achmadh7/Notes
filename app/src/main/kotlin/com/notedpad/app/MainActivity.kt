@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notedpad.app.data.local.AppPreferences
 import com.notedpad.app.data.local.SqliteNotesStorage
 import com.notedpad.app.data.repository.NotesRepository
@@ -53,7 +54,11 @@ class MainActivity : ComponentActivity() {
         val appPreferences = AppPreferences(applicationContext)
 
         setContent {
-            val isDark = isSystemInDarkTheme()
+            val repo = remember { repository }
+            val lockMgr = remember { lockManager }
+            val prefs = remember { appPreferences }
+            val settings by prefs.settings.collectAsStateWithLifecycle()
+            val isDark = settings.themeMode.resolveDarkTheme(isSystemInDarkTheme())
             DisposableEffect(isDark) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
@@ -62,9 +67,6 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            val repo = remember { repository }
-            val lockMgr = remember { lockManager }
-            val prefs = remember { appPreferences }
             NotedpadUiUiTheme(darkTheme = isDark) {
                 NotedpadApp(
                     repository = repo,

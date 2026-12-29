@@ -92,6 +92,7 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.data.model.Folder
 import com.notedpad.app.data.repository.SearchFilter
+import com.notedpad.app.ui.theme.LocalUiUiColors
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.UiUiMetrics
 import com.notedpad.app.ui.theme.UiUiMotion
@@ -378,24 +379,27 @@ fun UiUiContextMenu(
         val p = animProgress.value
         val scale = lerp(0.84f, 1f, p)
         val alphaVal = p.coerceIn(0f, 1f)
-        Column(
-            modifier = modifier
-                .widthIn(min = 218.dp, max = 286.dp)
-                .graphicsLayer {
-                    transformOrigin = origin
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = alphaVal
-                }
-                .uiUiGlassSurface(
-                    backdrop = capturedBackdrop,
-                    style = UiUiGlassStyle.Frosted,
-                    shape = { UiUiShapes.Menu },
-                    surfaceTintAlpha = if (colors.isDark) 0.78f else 0.88f,
-                )
-                .padding(vertical = 6.dp),
-            content = latestContent,
-        )
+        // Preserve caller palette (e.g. editor light paper) when rendered from root overlayHost.
+        CompositionLocalProvider(LocalUiUiColors provides colors) {
+            Column(
+                modifier = modifier
+                    .widthIn(min = 218.dp, max = 286.dp)
+                    .graphicsLayer {
+                        transformOrigin = origin
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = alphaVal
+                    }
+                    .uiUiGlassSurface(
+                        backdrop = capturedBackdrop,
+                        style = UiUiGlassStyle.Frosted,
+                        shape = { UiUiShapes.Menu },
+                        surfaceTintAlpha = if (colors.isDark) 0.78f else 0.88f,
+                    )
+                    .padding(vertical = 6.dp),
+                content = latestContent,
+            )
+        }
     }
 
     if (overlayHost != null && mode != UiUiDropdownMode.Anchored) {
