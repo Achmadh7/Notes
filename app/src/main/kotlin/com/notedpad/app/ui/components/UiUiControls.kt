@@ -41,7 +41,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -85,10 +88,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -298,7 +308,7 @@ fun UiUiButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .uiUiGlassSurface(
                 backdrop = backdrop,
                 style = targetStyle,
@@ -460,7 +470,7 @@ fun UiUiButtonGroupItem(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .defaultMinSize(minWidth = 36.dp)
+            .defaultMinSize(minWidth = 44.dp)
             .graphicsLayer {
                 val s = itemScaleAnim.value
                 scaleX = s
@@ -599,7 +609,8 @@ fun <T> UiUiSegmentedControl(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingPx),
+                .padding(paddingPx)
+                .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, item ->
@@ -614,15 +625,18 @@ fun <T> UiUiSegmentedControl(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(UiUiShapes.Pill)
-                        .clickable(
+                        .selectable(
+                            selected = isSelected,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                        ) {
-                            if (index != safeIndex) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(index)
-                            }
-                        },
+                            role = Role.Tab,
+                            onClick = {
+                                if (index != safeIndex) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(index)
+                                }
+                            },
+                        ),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -733,8 +747,21 @@ fun UiUiSlider(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(44.dp)
                 .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = value.coerceIn(valueRange.start, valueRange.endInclusive),
+                        range = valueRange,
+                    )
+                    if (enabled) {
+                        setProgress { target ->
+                            val clamped = target.coerceIn(valueRange.start, valueRange.endInclusive)
+                            latestOnChange(clamped)
+                            true
+                        }
+                    }
+                }
                 .pointerInput(enabled, valueRange, step) {
                     if (!enabled) return@pointerInput
                     detectTapGestures { pos -> latestOnChange(mapOffsetToValue(pos.x)) }
@@ -867,10 +894,19 @@ fun UiUiSwitch(
 
     Box(
         modifier = modifier
-            .size(width = trackW, height = trackH)
+            .sizeIn(minWidth = trackW, minHeight = 44.dp)
             .semantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
                 stateDescription = if (checked) "On" else "Off"
+                if (enabled) {
+                    onClick {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        latestOnChange(!checked)
+                        true
+                    }
+                }
             }
             .alpha(if (enabled) 1f else 0.45f)
             .pointerInput(enabled, checked) {
@@ -910,8 +946,12 @@ fun UiUiSwitch(
                     },
                 )
             },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
+        Box(
+            modifier = Modifier.size(width = trackW, height = trackH),
+            contentAlignment = Alignment.CenterStart,
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -958,6 +998,7 @@ fun UiUiSwitch(
                     },
                 ),
         )
+        }
     }
 }
 
@@ -997,6 +1038,7 @@ fun UiUiCheckbox(
 
     Row(
         modifier = modifier
+            .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1143,18 +1185,25 @@ fun UiUiTextField(
             if (clearable && value.isNotEmpty() && enabled) {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(colors.systemFill)
                         .clickable { onValueChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    TintedIcon(
-                        icon = NotesIcons.Close,
-                        contentDescription = "Clear",
-                        tint = colors.labelSecondary,
-                        modifier = Modifier.size(13.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(colors.systemFill),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TintedIcon(
+                            icon = NotesIcons.Close,
+                            contentDescription = "Clear",
+                            tint = colors.labelSecondary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
                 }
             }
             if (trailing != null) trailing()

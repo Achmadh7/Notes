@@ -40,6 +40,7 @@ class AppPreferencesThemeTest {
         assertEquals(Color(0xFFF2F2F7), light.groupedBackground)
         assertEquals(Color(0xFFFFFFFF), light.groupedCard)
         assertEquals(Color(0xFFFFFFFF), light.editorPaper)
-        assertEquals(Color(0xFFC48D00), light.primary)
+        assertEquals(Color(0xFF8A6200), light.primary)
+        assertEquals(Color(0xFFFFFFFF), light.onPrimary)
     }
 }

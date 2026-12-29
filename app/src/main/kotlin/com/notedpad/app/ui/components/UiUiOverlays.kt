@@ -1,5 +1,6 @@
 package com.notedpad.app.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -49,6 +50,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,10 +74,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -404,14 +409,19 @@ fun UiUiContextMenu(
 
     if (overlayHost != null && mode != UiUiDropdownMode.Anchored) {
         val density = LocalDensity.current
+        var menuHeightPx by remember { mutableIntStateOf(0) }
+        BackHandler(enabled = expanded) { latestDismiss() }
         LaunchedEffect(visible, overlayHost, menuKey, alignment, offset, anchorBounds, mode) {
             if (visible) {
                 overlayHost.show(menuKey) {
-                    Box(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
                             .pointerInput(Unit) { detectTapGestures { latestDismiss() } },
                     ) {
+                        val maxHeightPx = with(density) { maxHeight.roundToPx() }
+                        val minTopPx = with(density) { 48.dp.roundToPx() }
+                        val marginPx = with(density) { 16.dp.roundToPx() }
                         val boxAlign = if (mode == UiUiDropdownMode.Center) {
                             Alignment.Center
                         } else if (alignment == Alignment.TopStart || alignment == Alignment.BottomStart) {
@@ -419,11 +429,13 @@ fun UiUiContextMenu(
                         } else {
                             Alignment.TopEnd
                         }
-                        val topY = if (anchorBounds != null) {
+                        val desiredY = if (anchorBounds != null) {
                             anchorBounds.bottom.roundToInt() + offset.y
                         } else {
                             with(density) { 88.dp.roundToPx() } + offset.y
                         }
+                        val maxAllowedY = (maxHeightPx - menuHeightPx - marginPx).coerceAtLeast(minTopPx)
+                        val clampedY = desiredY.coerceIn(minTopPx, maxAllowedY)
                         Box(
                             modifier = Modifier
                                 .align(boxAlign)
@@ -432,10 +444,11 @@ fun UiUiContextMenu(
                                         Modifier.padding(20.dp)
                                     } else {
                                         Modifier
-                                            .offset { IntOffset(offset.x, topY) }
+                                            .offset { IntOffset(offset.x, clampedY) }
                                             .padding(horizontal = 14.dp)
                                     },
-                                ),
+                                )
+                                .onSizeChanged { menuHeightPx = it.height },
                         ) {
                             renderSurface()
                         }
@@ -491,7 +504,7 @@ fun UiUiMenuRow(
                 alpha = revealAnim.value * (if (enabled) 1f else 0.4f)
                 translationY = (1f - revealAnim.value) * 6f
             }
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -747,20 +760,27 @@ fun UiUiSearchPillContent(
         if (isActive) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(colors.tertiaryFill)
-                    .clickable {
+                    .clickable(role = Role.Button) {
                         if (query.isNotEmpty()) onQueryChange("") else onCancel()
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                TintedIcon(
-                    icon = NotesIcons.Close,
-                    contentDescription = if (query.isNotEmpty()) "Clear search" else "Cancel search",
-                    tint = colors.labelSecondary,
-                    modifier = Modifier.size(14.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(colors.tertiaryFill),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TintedIcon(
+                        icon = NotesIcons.Close,
+                        contentDescription = if (query.isNotEmpty()) "Clear search" else "Cancel search",
+                        tint = colors.labelSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }
@@ -803,35 +823,34 @@ fun UiUiSearchBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 visibleLayers.forEach { layer ->
-                    val tint = if (layer.selected) colors.primary.copy(alpha = if (colors.isDark) 0.24f else 0.16f) else Color.Transparent
+                    val contentColor = if (layer.selected) colors.onPrimary else colors.labelPrimary
                     Row(
                         modifier = Modifier
-                            .height(34.dp)
+                            .height(44.dp)
                             .uiUiGlassSurface(
                                 backdrop = resolvedBackdrop,
-                                style = if (layer.selected) UiUiGlassStyle.Regular else UiUiGlassStyle.Clear,
+                                style = if (layer.selected) UiUiGlassStyle.Tinted else UiUiGlassStyle.Clear,
                                 shape = { UiUiShapes.Chip },
                                 accentColor = if (layer.selected) colors.primary else null,
                             )
-                            .background(tint, UiUiShapes.Chip)
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 layer.onClick()
                             }
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         TintedIcon(
                             icon = layer.icon,
                             contentDescription = null,
-                            tint = if (layer.selected) colors.primary else colors.labelSecondary,
+                            tint = if (layer.selected) colors.onPrimary else colors.labelSecondary,
                             modifier = Modifier.size(14.dp),
                         )
                         BasicText(
                             text = layer.label,
                             style = UiUiTheme.typography.caption.copy(
-                                color = if (layer.selected) colors.primary else colors.labelPrimary,
+                                color = contentColor,
                                 fontWeight = if (layer.selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                         )
@@ -1029,6 +1048,8 @@ fun UiUiDialogContainer(
         }
     }
 
+    BackHandler(enabled = true, onBack = requestDismiss)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1041,6 +1062,7 @@ fun UiUiDialogContainer(
                 .padding(horizontal = horizontalPadding, vertical = 20.dp)
                 .fillMaxWidth()
                 .widthIn(max = 440.dp)
+                .semantics { isTraversalGroup = true }
                 .graphicsLayer {
                     val s = lerp(0.92f, 1f, progress.value)
                     scaleX = s
@@ -1206,7 +1228,7 @@ fun UiUiConfirmDialog(
                         onConfirm()
                         dismiss()
                     },
-                    containerColor = colors.destructiveRed,
+                    containerColor = Color(0xFFB80012),
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp),

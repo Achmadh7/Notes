@@ -1,5 +1,7 @@
 package com.notedpad.app.ui.editor
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -44,6 +46,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,6 +64,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +84,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -107,11 +112,18 @@ import com.notedpad.app.ui.components.UiUiSlider
 import com.notedpad.app.ui.theme.UiUiMetrics
 import com.notedpad.app.ui.components.UiUiSegmentedControl
 import com.notedpad.app.ui.theme.UiUiShapes
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.LocalUiUiBackdrop
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.UiUiTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -422,15 +434,46 @@ private fun TableGroupItem(
     }
 }
 
+/** On-device Latin OCR using bundled ML Kit model (works fully offline). */
+object NoteTextRecognizer {
+    suspend fun extractText(context: Context, filePath: String): String =
+        withContext(Dispatchers.IO) {
+            val file = File(filePath)
+            if (!file.exists()) return@withContext ""
+            val image = runCatching {
+                InputImage.fromFilePath(context, Uri.fromFile(file))
+            }.getOrNull() ?: return@withContext ""
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            suspendCancellableCoroutine { cont ->
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        if (cont.isActive) cont.resume(result.text.trim())
+                    }
+                    .addOnFailureListener {
+                        if (cont.isActive) cont.resume("")
+                    }
+                    .addOnCompleteListener {
+                        recognizer.close()
+                    }
+            }
+        }
+}
+
 @Composable
 fun InlineImageBlockView(
     block: NoteBlock.ImageBlock,
     onFocus: () -> Unit,
     onCaptionChange: (String) -> Unit,
+    onOcrTextChange: (String) -> Unit = {},
     onDelete: () -> Unit,
 ) {
     val colors = UiUiTheme.colors
     val typography = UiUiTheme.typography
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toastController = LocalAppToastController.current
+    var isScanning by remember(block.id) { mutableStateOf(false) }
+    var showOcrText by remember(block.id) { mutableStateOf(false) }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, block.filePath) {
         value = NoteMediaStorage.loadDownsampledBitmap(block.filePath)
     }
@@ -509,6 +552,99 @@ fun InlineImageBlockView(
                 inner()
             },
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (block.ocrText.isBlank()) {
+                BasicText(
+                    text = if (isScanning) "Scanning text…" else "Scan text",
+                    style = typography.caption.copy(
+                        color = if (isScanning) colors.labelSecondary else colors.primary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(UiUiShapes.Pill)
+                        .clickable(enabled = !isScanning) {
+                            isScanning = true
+                            val appContext = context.applicationContext
+                            scope.launch {
+                                val extracted = NoteTextRecognizer.extractText(appContext, block.filePath)
+                                isScanning = false
+                                if (extracted.isNotBlank()) {
+                                    onOcrTextChange(extracted)
+                                    showOcrText = true
+                                    toastController?.show(title = "Text extracted")
+                                } else {
+                                    toastController?.show(title = "No text found")
+                                }
+                            }
+                        }
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                )
+            } else {
+                BasicText(
+                    text = if (showOcrText) "Hide text" else "Scanned text",
+                    style = typography.caption.copy(
+                        color = colors.primary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(UiUiShapes.Pill)
+                        .clickable { showOcrText = !showOcrText }
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                )
+                BasicText(
+                    text = "Copy",
+                    style = typography.caption.copy(
+                        color = colors.labelSecondary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(UiUiShapes.Pill)
+                        .clickable {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Scanned text", block.ocrText))
+                            toastController?.show(title = "Text copied")
+                        }
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = showOcrText) {
+            BasicTextField(
+                value = block.ocrText,
+                onValueChange = onOcrTextChange,
+                textStyle = typography.footnote.copy(color = colors.labelSecondary),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (colors.isDark) Color.White.copy(alpha = 0.05f)
+                        else Color.Black.copy(alpha = 0.04f),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .onFocusChanged { if (it.isFocused) onFocus() },
+                decorationBox = { inner ->
+                    if (block.ocrText.isEmpty()) {
+                        BasicText(
+                            text = "Recognized text…",
+                            style = typography.footnote.copy(color = colors.labelTertiary),
+                        )
+                    }
+                    inner()
+                },
+            )
+        }
     }
 }
 

@@ -42,7 +42,7 @@ object UiUiShapes {
 
 object UiUiMetrics {
     val RowSmall: Dp = 32.dp
-    val RowMedium: Dp = 40.dp
+    val RowMedium: Dp = 44.dp
     val RowLarge: Dp = 48.dp
     val SwitchWidth: Dp = 63.dp
     val SwitchHeight: Dp = 28.dp
@@ -117,9 +117,9 @@ data class UiUiColors(
             labelSecondary = Color(0xC23C3C43),
             labelTertiary = Color(0x6E3C3C43),
             separator = Color(0x4A3C3C43),
-            primary = Color(0xFFC48D00),
-            onPrimary = Color(0xFF000000),
-            accentGold = Color(0xFFC48D00),
+            primary = Color(0xFF8A6200),
+            onPrimary = Color(0xFFFFFFFF),
+            accentGold = Color(0xFF8A6200),
             destructiveRed = Color(0xFFFF383C),
             successGreen = Color(0xFF34C759),
             pinOrange = Color(0xFFFF8D28),

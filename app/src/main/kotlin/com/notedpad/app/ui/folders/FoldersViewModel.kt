@@ -7,7 +7,6 @@ import com.notedpad.app.data.local.AppSettings
 import com.notedpad.app.data.local.AppThemeMode
 import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.Folder
-import com.notedpad.app.data.model.BlockStyle
 import com.notedpad.app.data.model.FolderWithCount
 import com.notedpad.app.data.model.Note
 import com.notedpad.app.data.model.NoteSortOrder

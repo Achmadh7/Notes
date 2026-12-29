@@ -203,4 +203,21 @@ class NoteEditorEngineTest {
         engine.deleteCheckedItems()
         assertEquals(listOf("b1", "c2"), engine.currentNote.blocks.map { it.id })
     }
+
+    @Test
+    fun `insertImage and updateImageOcrText support undo and searchable text`() {
+        val title = NoteBlock.TextBlock(id = "t1", style = BlockStyle.TITLE, text = "Scan")
+        val engine = NoteEditorEngine(Note(folderId = "f", blocks = listOf(title)))
+
+        val imgId = engine.insertImage("t1", "/tmp/scan.jpg", ocrText = "Contract 2026")
+        val inserted = engine.currentNote.blocks.first { it.id == imgId } as NoteBlock.ImageBlock
+        assertEquals("Contract 2026", inserted.ocrText)
+        assertTrue(engine.currentNote.searchableText().contains("Contract 2026"))
+
+        engine.updateImageOcrText(imgId, "Signed Contract 2026")
+        assertTrue(engine.currentNote.searchableText().contains("Signed Contract 2026"))
+
+        assertTrue(engine.undo())
+        assertEquals("Contract 2026", (engine.currentNote.blocks.first { it.id == imgId } as NoteBlock.ImageBlock).ocrText)
+    }
 }

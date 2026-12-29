@@ -79,8 +79,8 @@ fun Modifier.uiUiGlassSurface(
     val isDark = colors.isDark
     val effectiveAccent = accentColor ?: colors.primary
 
-    // Clear pills stay lightweight without running per-frame backdrop blur/lens shaders (antislop R-10).
-    if (backdrop == null || style == UiUiGlassStyle.Clear) {
+    // Fall back to flat fill when no backdrop exists or Clear glass runs under reduced motion.
+    if (backdrop == null || (style == UiUiGlassStyle.Clear && reducedMotion)) {
         val resolvedShape = shape()
         val fallbackBg = when (style) {
             UiUiGlassStyle.Tinted -> effectiveAccent.copy(alpha = 0.94f)
@@ -102,7 +102,7 @@ fun Modifier.uiUiGlassSurface(
     }
 
     val blurDp = when (style) {
-        UiUiGlassStyle.Clear -> 2.dp
+        UiUiGlassStyle.Clear -> 3.dp
         UiUiGlassStyle.Regular -> 8.dp
         UiUiGlassStyle.LiquidLens -> 1.5.dp
         UiUiGlassStyle.Frosted -> 18.dp
@@ -117,29 +117,32 @@ fun Modifier.uiUiGlassSurface(
         shape = shape,
         layerBlock = layerBlock,
         effects = {
-            vibrancy()
-            when (style) {
-                UiUiGlassStyle.Regular -> colorControls(
-                    brightness = if (isDark) 0.05f else 0.04f,
-                    contrast = if (isDark) 1.08f else 1.06f,
-                    saturation = if (isDark) 1.15f else 1.18f,
-                )
-                UiUiGlassStyle.Frosted -> colorControls(
-                    brightness = if (isDark) 0.04f else 0.05f,
-                    contrast = if (isDark) 1.05f else 1.06f,
-                    saturation = 1.08f,
-                )
-                UiUiGlassStyle.LiquidLens -> colorControls(
-                    brightness = if (isDark) 0.07f else 0.06f,
-                    contrast = 1.10f,
-                    saturation = if (isDark) 1.20f else 1.16f,
-                )
-                UiUiGlassStyle.Tinted -> colorControls(
-                    brightness = if (isDark) 0.04f else 0.02f,
-                    contrast = 1.08f,
-                    saturation = 1.12f,
-                )
-                UiUiGlassStyle.Clear -> Unit
+            // Clear pills skip vibrancy/colorControls/lens shaders to keep GPU load minimal.
+            if (style != UiUiGlassStyle.Clear) {
+                vibrancy()
+                when (style) {
+                    UiUiGlassStyle.Regular -> colorControls(
+                        brightness = if (isDark) 0.05f else 0.04f,
+                        contrast = if (isDark) 1.08f else 1.06f,
+                        saturation = if (isDark) 1.15f else 1.18f,
+                    )
+                    UiUiGlassStyle.Frosted -> colorControls(
+                        brightness = if (isDark) 0.04f else 0.05f,
+                        contrast = if (isDark) 1.05f else 1.06f,
+                        saturation = 1.08f,
+                    )
+                    UiUiGlassStyle.LiquidLens -> colorControls(
+                        brightness = if (isDark) 0.07f else 0.06f,
+                        contrast = 1.10f,
+                        saturation = if (isDark) 1.20f else 1.16f,
+                    )
+                    UiUiGlassStyle.Tinted -> colorControls(
+                        brightness = if (isDark) 0.04f else 0.02f,
+                        contrast = 1.08f,
+                        saturation = 1.12f,
+                    )
+                    UiUiGlassStyle.Clear -> Unit
+                }
             }
             val blurPx = blurDp.toPx()
             if (blurPx > 0.5f) blur(blurPx)
@@ -223,14 +226,14 @@ fun Modifier.uiUiGlassSurface(
                     color = effectiveAccent.copy(alpha = if (isDark) 0.72f else 0.78f),
                     blendMode = BlendMode.Hue,
                 )
-                val glazeAlpha = surfaceTintAlpha ?: if (isDark) 0.64f else 0.68f
+                val glazeAlpha = surfaceTintAlpha ?: if (isDark) 0.64f else 0.92f
                 drawRect(color = effectiveAccent.copy(alpha = glazeAlpha))
             } else {
                 // `GlassMaterialProvider.cpp` size-dependent luminance clamp on dark regular surfaces
                 val shorterDp = size.minDimension / density
                 val sizeRatio = ((shorterDp - 64f) / 40f).coerceIn(0f, 1f)
                 val defaultTint = when (style) {
-                    UiUiGlassStyle.Clear -> if (isDark) 0.18f else 0.36f
+                    UiUiGlassStyle.Clear -> if (isDark) 0.16f else 0.34f
                     UiUiGlassStyle.Regular -> if (isDark) lerp(0.38f, 0.52f, sizeRatio) else 0.56f
                     UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.52f
                     UiUiGlassStyle.Frosted -> if (isDark) 0.68f else 0.86f

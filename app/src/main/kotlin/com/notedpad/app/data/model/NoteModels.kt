@@ -142,8 +142,10 @@ sealed interface NoteBlock {
         override val id: String = UUID.randomUUID().toString(),
         val filePath: String,
         val caption: String = "",
+        val ocrText: String = "",
     ) : NoteBlock {
-        override val text: String get() = caption
+        override val text: String
+            get() = listOf(caption, ocrText).filter { it.isNotBlank() }.joinToString(" ")
     }
 
     @Serializable

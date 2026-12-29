@@ -263,4 +263,27 @@ class NotesRepositoryTest {
             bodyNote.blocks.map { (it as NoteBlock.TextBlock).style },
         )
     }
+
+    @Test
+    fun `searchNotes indexes image ocrText and hides it when locked`() {
+        val repo = NotesRepository(InMemoryNoteStorage(baseFolders()), clock = { now })
+        val scanned = repo.createNoteWithBlocks(
+            folderId = SqliteNotesStorage.DEFAULT_NOTES_FOLDER_ID,
+            blocks = listOf(
+                NoteBlock.TextBlock(style = BlockStyle.TITLE, text = "Receipt"),
+                NoteBlock.ImageBlock(
+                    filePath = "/tmp/receipt.jpg",
+                    caption = "Lunch",
+                    ocrText = "Invoice #9421 Total 75000",
+                ),
+            ),
+        )
+
+        assertEquals(listOf(scanned.id), repo.searchNotes("9421").map { it.id })
+        assertEquals(listOf(scanned.id), repo.searchNotes("lunch").map { it.id })
+
+        repo.saveNote(scanned.copy(isLocked = true))
+        assertTrue(repo.searchNotes("9421", unlockedNoteIds = emptySet()).isEmpty())
+        assertEquals(listOf(scanned.id), repo.searchNotes("9421", unlockedNoteIds = setOf(scanned.id)).map { it.id })
+    }
 }

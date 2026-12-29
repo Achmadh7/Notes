@@ -711,6 +711,7 @@ private fun NoteEditorScreenContent(
                         onRemoveTableColumn = { viewModel.removeTableColumn(block.id) },
                         onConvertTableToText = { viewModel.convertTableToText(block.id) },
                         onImageCaptionChange = { caption -> viewModel.updateImageCaption(block.id, caption) },
+                        onImageOcrTextChange = { text -> viewModel.updateImageOcrText(block.id, text) },
                         onAudioTranscriptChange = { tr -> viewModel.updateAudioTranscript(block.id, tr) },
                         onOpenWebUrl = { url ->
                             runCatching {
@@ -1922,18 +1923,22 @@ private fun NoteEditorScreenContent(
                 NoteMediaStorage.deleteCameraScanFile(context, scanPreviewUri)
             },
             onSave = { mode, rotDeg ->
+                val appContext = context.applicationContext
                 capturedScanUri = null
                 scope.launch {
                     val savedPath = NoteMediaStorage.copyImageToInternalStorage(
-                        context = context,
+                        context = appContext,
                         uri = scanPreviewUri,
                         enhanceMode = mode,
                         rotationDeg = rotDeg,
                     )
-                    NoteMediaStorage.deleteCameraScanFile(context, scanPreviewUri)
+                    NoteMediaStorage.deleteCameraScanFile(appContext, scanPreviewUri)
                     if (savedPath != null) {
-                        viewModel.insertImage(savedPath)
-                        toastController.show(title = "Document scanned")
+                        val ocrText = NoteTextRecognizer.extractText(appContext, savedPath)
+                        viewModel.insertImage(savedPath, ocrText = ocrText)
+                        toastController.show(
+                            title = if (ocrText.isNotBlank()) "Document scanned & text indexed" else "Document scanned",
+                        )
                     }
                 }
             },
@@ -1967,6 +1972,7 @@ private fun EditorBlockRow(
     onRemoveTableColumn: () -> Unit,
     onConvertTableToText: () -> Unit,
     onImageCaptionChange: (String) -> Unit,
+    onImageOcrTextChange: (String) -> Unit,
     onAudioTranscriptChange: (String) -> Unit,
     onOpenWebUrl: (String) -> Unit,
     sketchModifier: Modifier = Modifier,
@@ -1997,6 +2003,7 @@ private fun EditorBlockRow(
                 block = block,
                 onFocus = onFocus,
                 onCaptionChange = onImageCaptionChange,
+                onOcrTextChange = onImageOcrTextChange,
                 onDelete = onDeleteBlock,
             )
         }

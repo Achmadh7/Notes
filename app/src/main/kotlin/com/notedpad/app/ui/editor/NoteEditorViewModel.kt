@@ -593,10 +593,10 @@ class NoteEditorEngine(initialNote: Note) {
         currentNote = currentNote.copy(blocks = mutable)
     }
 
-    fun insertImage(afterBlockId: String?, filePath: String): String {
+    fun insertImage(afterBlockId: String?, filePath: String, ocrText: String = ""): String {
         val insertIndex = resolveInsertAfterIndex(afterBlockId)
         pushUndoSnapshot()
-        val imageBlock = NoteBlock.ImageBlock(filePath = filePath)
+        val imageBlock = NoteBlock.ImageBlock(filePath = filePath, ocrText = ocrText)
         val mutable = currentNote.blocks.toMutableList()
         mutable.add(insertIndex, imageBlock)
         if (insertIndex == mutable.lastIndex) {
@@ -614,6 +614,17 @@ class NoteEditorEngine(initialNote: Note) {
         pushUndoSnapshot()
         val mutable = currentNote.blocks.toMutableList()
         mutable[index] = img.copy(caption = caption)
+        currentNote = currentNote.copy(blocks = mutable)
+    }
+
+    fun updateImageOcrText(blockId: String, ocrText: String) {
+        val index = currentNote.blocks.indexOfFirst { it.id == blockId }
+        if (index == -1) return
+        val img = currentNote.blocks[index] as? NoteBlock.ImageBlock ?: return
+        if (img.ocrText == ocrText) return
+        pushUndoSnapshot()
+        val mutable = currentNote.blocks.toMutableList()
+        mutable[index] = img.copy(ocrText = ocrText)
         currentNote = currentNote.copy(blocks = mutable)
     }
 
@@ -919,9 +930,9 @@ class NoteEditorViewModel(
         scheduleAutoSave()
     }
 
-    fun insertImage(filePath: String) {
+    fun insertImage(filePath: String, ocrText: String = "") {
         val eng = engine ?: return
-        val imageId = eng.insertImage(_uiState.value.focusedBlockId, filePath)
+        val imageId = eng.insertImage(_uiState.value.focusedBlockId, filePath, ocrText)
         refreshUiState(overrideFocusId = imageId)
         flushSave()
     }
@@ -929,6 +940,13 @@ class NoteEditorViewModel(
     fun updateImageCaption(blockId: String, caption: String) {
         val eng = engine ?: return
         eng.updateImageCaption(blockId, caption)
+        refreshUiState()
+        scheduleAutoSave()
+    }
+
+    fun updateImageOcrText(blockId: String, ocrText: String) {
+        val eng = engine ?: return
+        eng.updateImageOcrText(blockId, ocrText)
         refreshUiState()
         scheduleAutoSave()
     }
