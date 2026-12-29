@@ -57,6 +57,17 @@ android {
         }
     }
 
+    // Split APKs per ARM ABI so bundled ML Kit OCR stays small (~14 MB vs ~43 MB universal).
+    // Play Store AAB ignores splits.abi and splits per device automatically.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
