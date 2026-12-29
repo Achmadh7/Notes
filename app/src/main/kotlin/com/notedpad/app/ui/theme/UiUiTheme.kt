@@ -53,10 +53,9 @@ object UiUiMetrics {
 }
 
 /**
- * Semantic color table aligned with Apple Notes iOS (`systemGroupedBackground`,
- * `secondarySystemGroupedBackground`, `tertiarySystemGroupedBackground`), using iOS
- * Elevated Dark (`#1C1C1E`/`#2C2C2E`/`#3A3A3C`) instead of pure `#000000` so translucent
- * Liquid Glass surfaces stay visible and restful.
+ * Semantic color table aligned with native Apple Notes iOS (`systemGroupedBackground`,
+ * `secondarySystemGroupedBackground`, `tertiarySystemGroupedBackground`): Light (`#F2F2F7`/
+ * `#FFFFFF`/`#F9F9FB`) and Base Dark (`#000000`/`#1C1C1E`/`#2C2C2E`).
  */
 @Immutable
 data class UiUiColors(
@@ -139,10 +138,10 @@ data class UiUiColors(
 
         fun dark(): UiUiColors = UiUiColors(
             isDark = true,
-            groupedBackground = Color(0xFF1C1C1E),
-            groupedCard = Color(0xFF2C2C2E),
-            groupedCardElevated = Color(0xFF3A3A3C),
-            editorPaper = Color(0xFF1C1C1E),
+            groupedBackground = Color(0xFF000000),
+            groupedCard = Color(0xFF1C1C1E),
+            groupedCardElevated = Color(0xFF2C2C2E),
+            editorPaper = Color(0xFF000000),
             labelPrimary = Color(0xFFFFFFFF),
             labelSecondary = Color(0xB8EBEBF5),
             labelTertiary = Color(0x66EBEBF5),

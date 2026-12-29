@@ -31,6 +31,11 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Include 64-bit and 32-bit ARM only (drops x86/x86_64 to cut ~22 MB of ML Kit OCR binaries).
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -54,17 +59,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-    }
-
-    // Split APKs per ARM ABI so bundled ML Kit OCR stays small (~14 MB vs ~43 MB universal).
-    // Play Store AAB ignores splits.abi and splits per device automatically.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
         }
     }
 

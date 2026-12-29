@@ -117,6 +117,8 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.notedpad.app.ui.components.LocalAppToastController
 import com.notedpad.app.ui.components.LocalUiUiBackdrop
+import com.notedpad.app.ui.components.UiUiGlassStyle
+import com.notedpad.app.ui.components.uiUiGlassSurface
 import com.notedpad.app.ui.theme.NotesIcons
 import com.notedpad.app.ui.theme.UiUiTheme
 import kotlinx.coroutines.Dispatchers
@@ -1011,13 +1013,16 @@ fun NoteSketchOverlay(
                 }
             }
 
-            UiUiPlainPanel(
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .then(chromeModifier)
                     .padding(bottom = navBottom + 14.dp, start = 16.dp, end = 16.dp)
-                    .fillMaxWidth(),
-                shape = UiUiShapes.Sheet,
+                    .fillMaxWidth()
+                    .uiUiGlassSurface(
+                        style = UiUiGlassStyle.Regular,
+                        shape = { UiUiShapes.Sheet },
+                    ),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -1675,9 +1680,13 @@ fun AudioRecordBar(
 ) {
     val colors = UiUiTheme.colors
     val typography = UiUiTheme.typography
-    UiUiPlainPanel(
-        modifier = modifier.fillMaxWidth(),
-        shape = UiUiShapes.Card,
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .uiUiGlassSurface(
+                style = UiUiGlassStyle.Regular,
+                shape = { UiUiShapes.Card },
+            ),
     ) {
         Column(
             modifier = Modifier

@@ -256,10 +256,11 @@ fun <T> UiUiSelectDropdown(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = triggerHeight)
-                    .clip(UiUiShapes.Control)
-                    .background(colors.tertiaryFill, UiUiShapes.Control)
-                    .border(0.75.dp, colors.separator.copy(alpha = 0.6f), UiUiShapes.Control)
-                    .clickable { expanded = !expanded }
+                    .uiUiGlassSurface(
+                        style = UiUiGlassStyle.Clear,
+                        shape = { UiUiShapes.Control },
+                    )
+                    .clickable(role = Role.Button) { expanded = !expanded }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -399,7 +400,7 @@ fun UiUiContextMenu(
                         backdrop = capturedBackdrop,
                         style = UiUiGlassStyle.Frosted,
                         shape = { UiUiShapes.Menu },
-                        surfaceTintAlpha = if (colors.isDark) 0.78f else 0.88f,
+                        surfaceTintAlpha = if (colors.isDark) 0.62f else 0.74f,
                     )
                     .padding(vertical = 6.dp),
                 content = latestContent,
@@ -1026,6 +1027,7 @@ fun UiUiDialogContainer(
     scrimMaxAlpha: Float = 0.42f,
     cardShape: Shape = UiUiShapes.Dialog,
     cardTintAlpha: Float? = null,
+    backdrop: Backdrop? = LocalUiUiBackdrop.current,
     onDismiss: () -> Unit,
     content: @Composable (requestDismiss: () -> Unit) -> Unit,
 ) {
@@ -1034,7 +1036,7 @@ fun UiUiDialogContainer(
     val scope = rememberCoroutineScope()
     val latestOnDismiss by rememberUpdatedState(onDismiss)
     val latestContent by rememberUpdatedState(content)
-    val dialogBackdrop = LocalUiUiBackdrop.current ?: rememberUiUiAmbientBackdrop(colors)
+    val dialogBackdrop = backdrop ?: rememberUiUiAmbientBackdrop(colors)
     val progress = remember { Animatable(0f) }
 
     LaunchedEffect(reducedMotion) {

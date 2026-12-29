@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import com.notedpad.app.ui.theme.UiUiColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,14 +22,13 @@ class AppPreferencesThemeTest {
     }
 
     @Test
-    fun darkPalette_usesElevatedIosTokensWithoutPureBlackBackground() {
+    fun darkPalette_usesBaseIosTokens() {
         val dark = UiUiColors.dark()
         assertTrue(dark.isDark)
-        assertNotEquals(Color(0xFF000000), dark.groupedBackground)
-        assertNotEquals(Color(0xFF000000), dark.editorPaper)
-        assertEquals(Color(0xFF1C1C1E), dark.groupedBackground)
-        assertEquals(Color(0xFF2C2C2E), dark.groupedCard)
-        assertEquals(Color(0xFF3A3A3C), dark.groupedCardElevated)
+        assertEquals(Color(0xFF000000), dark.groupedBackground)
+        assertEquals(Color(0xFF000000), dark.editorPaper)
+        assertEquals(Color(0xFF1C1C1E), dark.groupedCard)
+        assertEquals(Color(0xFF2C2C2E), dark.groupedCardElevated)
     }
 
     @Test

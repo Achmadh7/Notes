@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
+import com.notedpad.app.ui.components.LocalUiUiBackdrop
 import com.notedpad.app.ui.components.UiUiGlassStyle
 import com.notedpad.app.ui.components.UiUiDialogContainer
 import com.notedpad.app.ui.components.UiUiButton
@@ -70,6 +72,7 @@ fun PinDialog(
     onUnlockSuccess: () -> Unit,
     onRequestBiometric: (() -> Unit)? = null,
     getLockoutSeconds: () -> Int = { 0 },
+    backdrop: Backdrop? = LocalUiUiBackdrop.current,
     onDismiss: () -> Unit,
 ) {
     val colors = UiUiTheme.colors
@@ -162,6 +165,7 @@ fun PinDialog(
     UiUiDialogContainer(
         horizontalPadding = 24.dp,
         scrimMaxAlpha = 0.42f,
+        backdrop = backdrop,
         onDismiss = onDismiss,
     ) { requestDismiss ->
         Column(
@@ -303,7 +307,7 @@ fun PinDialog(
                             onClick = { onRequestBiometric.invoke() },
                             modifier = Modifier.size(68.dp),
                             shape = CircleShape,
-                            style = UiUiGlassStyle.Clear,
+                            style = UiUiGlassStyle.Regular,
                         ) {
                             Image(
                                 imageVector = NotesIcons.FaceIdFingerprint,
@@ -330,7 +334,7 @@ fun PinDialog(
                         enabled = enteredPin.isNotEmpty(),
                         modifier = Modifier.size(68.dp),
                         shape = CircleShape,
-                        style = UiUiGlassStyle.Clear,
+                        style = UiUiGlassStyle.Regular,
                     ) {
                         Image(
                             imageVector = NotesIcons.Backspace,
@@ -364,7 +368,7 @@ private fun KeypadDigitButton(
         onClick = onClick,
         modifier = Modifier.size(68.dp),
         shape = CircleShape,
-        style = UiUiGlassStyle.Clear,
+        style = UiUiGlassStyle.Regular,
     ) {
         BasicText(
             text = digit.toString(),

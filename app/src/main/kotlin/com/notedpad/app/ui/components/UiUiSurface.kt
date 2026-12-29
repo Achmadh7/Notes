@@ -109,15 +109,15 @@ fun Modifier.uiUiGlassSurface(
         UiUiGlassStyle.Tinted -> 6.dp
     }
 
-    val lensHeightDp = 7.dp
-    val lensAmountDp = 14.dp
+    val lensHeightDp = if (style == UiUiGlassStyle.Clear) 5.dp else 7.dp
+    val lensAmountDp = if (style == UiUiGlassStyle.Clear) 10.dp else 14.dp
 
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = shape,
         layerBlock = layerBlock,
         effects = {
-            // Clear pills skip vibrancy/colorControls/lens shaders to keep GPU load minimal.
+            // Clear pills skip vibrancy/colorControls shaders to keep GPU load minimal while retaining edge lens refraction.
             if (style != UiUiGlassStyle.Clear) {
                 vibrancy()
                 when (style) {
@@ -149,7 +149,8 @@ fun Modifier.uiUiGlassSurface(
             val activeShape = this.shape
             val minDim = size.minDimension
             val supportsSdfLens = activeShape is RoundedRectangularShape || activeShape is CornerBasedShape
-            if (style == UiUiGlassStyle.LiquidLens && !reducedMotion && supportsSdfLens && minDim > 4f) {
+            val useLens = style == UiUiGlassStyle.LiquidLens || style == UiUiGlassStyle.Clear
+            if (useLens && !reducedMotion && supportsSdfLens && minDim > 4f) {
                 val safeHeight = lensHeightDp.toPx().coerceIn(0f, minDim * 0.35f)
                 val safeAmount = lensAmountDp.toPx().coerceIn(0f, minDim * 0.50f)
                 if (safeHeight > 1f && safeAmount > 1f) {
@@ -233,7 +234,7 @@ fun Modifier.uiUiGlassSurface(
                 val shorterDp = size.minDimension / density
                 val sizeRatio = ((shorterDp - 64f) / 40f).coerceIn(0f, 1f)
                 val defaultTint = when (style) {
-                    UiUiGlassStyle.Clear -> if (isDark) 0.16f else 0.34f
+                    UiUiGlassStyle.Clear -> if (isDark) 0.14f else 0.30f
                     UiUiGlassStyle.Regular -> if (isDark) lerp(0.38f, 0.52f, sizeRatio) else 0.56f
                     UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.52f
                     UiUiGlassStyle.Frosted -> if (isDark) 0.68f else 0.86f
@@ -263,7 +264,8 @@ fun Modifier.uiUiScrollEdgeEffect(
 ): Modifier {
     val colors = UiUiTheme.colors
     val pocketColor = edgeColor
-    val midAlpha = if (colors.isDark) 0.62f else 0.54f
+    val edgeAlpha = if (colors.isDark) 0.58f else 0.52f
+    val midAlpha = if (colors.isDark) 0.28f else 0.24f
     if (topHeight <= 0.dp && bottomHeight <= 0.dp) return this
 
     return drawWithContent {
@@ -272,7 +274,7 @@ fun Modifier.uiUiScrollEdgeEffect(
         if (topPx > 1f && size.height > 0f) {
             drawRect(
                 brush = Brush.verticalGradient(
-                    0f to pocketColor.copy(alpha = 0.94f),
+                    0f to pocketColor.copy(alpha = edgeAlpha),
                     0.55f to pocketColor.copy(alpha = midAlpha),
                     1f to Color.Transparent,
                     startY = 0f,
@@ -285,7 +287,7 @@ fun Modifier.uiUiScrollEdgeEffect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent,
                     0.45f to pocketColor.copy(alpha = midAlpha),
-                    1f to pocketColor.copy(alpha = 0.94f),
+                    1f to pocketColor.copy(alpha = edgeAlpha),
                     startY = (size.height - bottomPx).coerceAtLeast(0f),
                     endY = size.height,
                 ),

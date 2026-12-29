@@ -160,7 +160,6 @@ import com.notedpad.app.ui.components.UiUiHairlineDivider
 import com.notedpad.app.ui.components.UiUiMenuRow
 import com.notedpad.app.ui.theme.UiUiMotion
 import com.notedpad.app.ui.components.UiUiButton
-import com.notedpad.app.ui.components.UiUiPlainPanel
 import com.notedpad.app.ui.theme.UiUiMetrics
 import com.notedpad.app.ui.components.UiUiSegmentedControl
 import com.notedpad.app.ui.theme.UiUiShapes
@@ -850,15 +849,16 @@ private fun NoteEditorScreenContent(
                     enter = topEnter,
                     exit = topExit,
                 ) {
-                    // Two separate Buttons; a disabled one dims to 45% (UiUiButton's disabled alpha).
-                    Row(
+                    UiUiButtonGroup(
+                        height = UiUiMetrics.RowMedium,
+                        horizontalPadding = 2.dp,
+                        contentDescription = "History",
                         modifier = Modifier.padding(end = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        UiUiButton(
+                        UiUiButtonGroupItem(
                             onClick = { viewModel.undo() },
                             enabled = state.canUndo,
-                            modifier = Modifier.size(UiUiMetrics.RowMedium),
+                            modifier = Modifier.height(UiUiMetrics.RowMedium),
                             shape = CircleShape,
                         ) {
                             Image(
@@ -868,10 +868,11 @@ private fun NoteEditorScreenContent(
                                 modifier = Modifier.size(19.dp),
                             )
                         }
-                        UiUiButton(
+                        UiUiButtonGroupSeparator()
+                        UiUiButtonGroupItem(
                             onClick = { viewModel.redo() },
                             enabled = state.canRedo,
-                            modifier = Modifier.size(UiUiMetrics.RowMedium),
+                            modifier = Modifier.height(UiUiMetrics.RowMedium),
                             shape = CircleShape,
                         ) {
                             Image(
@@ -1639,9 +1640,13 @@ private fun NoteEditorScreenContent(
                     exit = fadeOut(UiUiMotion.fastExit(UiUiTheme.reducedMotion)) +
                         scaleOut(UiUiMotion.fastExit(UiUiTheme.reducedMotion), targetScale = 0.95f),
                 ) {
-                    UiUiPlainPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = UiUiShapes.Card,
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .uiUiGlassSurface(
+                                style = UiUiGlassStyle.Regular,
+                                shape = { UiUiShapes.Card },
+                            ),
                     ) {
                         Column(modifier = Modifier.padding(vertical = 6.dp)) {
                             BasicText(
@@ -2838,7 +2843,7 @@ private fun ParagraphStyleTrack(
                     .graphicsLayer { alpha = capsuleAlpha }
                     .uiUiGlassSurface(
                         shape = { UiUiShapes.Pill },
-                        style = UiUiGlassStyle.Clear,
+                        style = UiUiGlassStyle.LiquidLens,
                         accentColor = selectedTint,
                         surfaceTintAlpha = if (colors.isDark) 0.24f else 0.30f,
                     ),

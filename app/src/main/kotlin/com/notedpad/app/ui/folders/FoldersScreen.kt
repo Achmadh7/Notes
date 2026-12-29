@@ -121,6 +121,7 @@ import com.notedpad.app.ui.components.UiUiSelectDropdown
 import com.notedpad.app.ui.components.UiUiSelectOption
 import com.notedpad.app.ui.theme.UiUiShapes
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.notedpad.app.ui.components.UiUiTextField
 import com.notedpad.app.ui.components.UiUiTextInputDialog
@@ -879,41 +880,59 @@ fun FoldersScreen(
         )
     }
 
+    val activeSettingsPinMode = settingsPinMode
+    val settingsLayerBackdrop = rememberLayerBackdrop()
     if (showSettingsDialog) {
-        NotesSettingsDialog(
-            settings = state.settings,
-            hasPasscode = state.hasPasscode,
-            biometricAvailable = biometricAvailable,
-            biometricEnabled = state.biometricEnabled,
-            onSelectThemeMode = viewModel::setThemeMode,
-            onToggleLightEditorPaper = viewModel::setUseLightEditorPaper,
-            onSelectSortOrder = viewModel::setDefaultSortOrder,
-            onSelectPaperStyle = viewModel::setDefaultPaperStyle,
-            onSelectNewNoteStartStyle = viewModel::setNewNoteStartStyle,
-            onToggleAutoSortChecklist = viewModel::setAutoSortChecklist,
-            onToggleGroupByDate = viewModel::setGroupByDate,
-            onToggleBiometric = viewModel::setBiometricEnabled,
-            onSetPasscode = {
-                settingsPinAfterVerify = null
-                settingsPinMode = PinPromptMode.SETUP
-            },
-            onChangePasscode = {
-                settingsPinAfterVerify = { settingsPinMode = PinPromptMode.SETUP }
-                settingsPinMode = PinPromptMode.UNLOCK
-            },
-            onClearPasscode = {
-                settingsPinAfterVerify = {
-                    viewModel.clearPasscode()
-                    toastController.show(title = "Passcode cleared")
-                }
-                settingsPinMode = PinPromptMode.REMOVE_LOCK
-            },
-            onDismiss = { showSettingsDialog = false },
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (activeSettingsPinMode != null) {
+                        Modifier.layerBackdrop(settingsLayerBackdrop)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            NotesSettingsDialog(
+                settings = state.settings,
+                hasPasscode = state.hasPasscode,
+                biometricAvailable = biometricAvailable,
+                biometricEnabled = state.biometricEnabled,
+                onSelectThemeMode = viewModel::setThemeMode,
+                onToggleLightEditorPaper = viewModel::setUseLightEditorPaper,
+                onSelectSortOrder = viewModel::setDefaultSortOrder,
+                onSelectPaperStyle = viewModel::setDefaultPaperStyle,
+                onSelectNewNoteStartStyle = viewModel::setNewNoteStartStyle,
+                onToggleAutoSortChecklist = viewModel::setAutoSortChecklist,
+                onToggleGroupByDate = viewModel::setGroupByDate,
+                onToggleBiometric = viewModel::setBiometricEnabled,
+                onSetPasscode = {
+                    settingsPinAfterVerify = null
+                    settingsPinMode = PinPromptMode.SETUP
+                },
+                onChangePasscode = {
+                    settingsPinAfterVerify = { settingsPinMode = PinPromptMode.SETUP }
+                    settingsPinMode = PinPromptMode.UNLOCK
+                },
+                onClearPasscode = {
+                    settingsPinAfterVerify = {
+                        viewModel.clearPasscode()
+                        toastController.show(title = "Passcode cleared")
+                    }
+                    settingsPinMode = PinPromptMode.REMOVE_LOCK
+                },
+                onDismiss = { showSettingsDialog = false },
+            )
+        }
     }
 
-    val activeSettingsPinMode = settingsPinMode
     if (activeSettingsPinMode != null) {
+        val stackedPinBackdrop = if (showSettingsDialog) {
+            rememberCombinedBackdrop(screenBackdrop, settingsLayerBackdrop)
+        } else {
+            screenBackdrop
+        }
         val runVerifiedAction: () -> Unit = {
             val next = settingsPinAfterVerify
             settingsPinMode = null
@@ -926,6 +945,7 @@ fun FoldersScreen(
             biometricEnabled = state.biometricEnabled,
             onVerifyPin = viewModel::verifyPasscode,
             getLockoutSeconds = viewModel::lockoutRemainingSeconds,
+            backdrop = stackedPinBackdrop,
             onSetupComplete = { pin, enableBio ->
                 viewModel.setupPasscode(pin, enableBio)
                 settingsPinMode = null
