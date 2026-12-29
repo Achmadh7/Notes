@@ -35,11 +35,13 @@ set "EXIT_CODE=%ERRORLEVEL%"
 echo.
 if "%EXIT_CODE%"=="0" (
     if /I "%~1"=="release" (
-        echo [SUCCESS] Release APK ready at:
-        echo   "%~dp0app\build\outputs\apk\release\app-release.apk"
-    ) else if exist "%~dp0app\build\outputs\apk\debug\app-debug.apk" (
-        echo [SUCCESS] Debug APK ready at:
-        echo   "%~dp0app\build\outputs\apk\debug\app-debug.apk"
+        echo [SUCCESS] Release APKs ready in:
+        echo   "%~dp0app\build\outputs\apk\release"
+        dir /B "%~dp0app\build\outputs\apk\release\*.apk"
+    ) else if exist "%~dp0app\build\outputs\apk\debug\*.apk" (
+        echo [SUCCESS] Debug APKs ready in:
+        echo   "%~dp0app\build\outputs\apk\debug"
+        dir /B "%~dp0app\build\outputs\apk\debug\*.apk"
     ) else (
         echo [SUCCESS] Build completed.
     )

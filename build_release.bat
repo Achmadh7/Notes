@@ -48,9 +48,15 @@ if not "%EXIT_CODE%"=="0" (
 )
 
 if not exist "%~dp0release" mkdir "%~dp0release"
+set "APK_ARM64=%~dp0app\build\outputs\apk\release\app-arm64-v8a-release.apk"
+set "APK_ARMV7=%~dp0app\build\outputs\apk\release\app-armeabi-v7a-release.apk"
 set "APK=%~dp0app\build\outputs\apk\release\app-release.apk"
 set "AAB=%~dp0app\build\outputs\bundle\release\app-release.aab"
-if /I not "%~1"=="aab" if exist "%APK%" copy /Y "%APK%" "%~dp0release\Notedpad-release.apk" >nul
+if /I not "%~1"=="aab" (
+    if exist "%APK_ARM64%" copy /Y "%APK_ARM64%" "%~dp0release\Notedpad-arm64-v8a-release.apk" >nul
+    if exist "%APK_ARMV7%" copy /Y "%APK_ARMV7%" "%~dp0release\Notedpad-armeabi-v7a-release.apk" >nul
+    if exist "%APK%" copy /Y "%APK%" "%~dp0release\Notedpad-release.apk" >nul
+)
 if /I not "%~1"=="apk" if exist "%AAB%" copy /Y "%AAB%" "%~dp0release\Notedpad-release.aab" >nul
 
 echo [SUCCESS] Release output in:
