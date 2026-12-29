@@ -8,7 +8,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,45 +44,19 @@ enum class UiUiGlassStyle {
 
 val LocalUiUiBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
-/** Synthetic canvas backdrop used inside standalone dialogs, PIN sheets, and `rememberCombinedBackdrop`. */
+/** Flat neutral canvas backdrop used inside standalone dialogs, PIN sheets, and `rememberCombinedBackdrop`. */
 @Composable
 fun rememberUiUiAmbientBackdrop(colors: UiUiColors = UiUiTheme.colors): Backdrop =
     rememberCanvasBackdrop {
         drawRect(colors.groupedBackground)
-        val primaryAura = colors.primary.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
-        val indigoAura = colors.moveIndigo.copy(alpha = if (colors.isDark) 0.10f else 0.06f)
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(primaryAura, Color.Transparent),
-                center = Offset(size.width * 0.86f, size.height * 0.14f),
-                radius = (size.maxDimension * 0.8f).coerceAtLeast(1f),
-            ),
-        )
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(indigoAura, Color.Transparent),
-                center = Offset(size.width * 0.16f, size.height * 0.84f),
-                radius = (size.maxDimension * 0.7f).coerceAtLeast(1f),
-            ),
-        )
     }
 
-/** Base grouped background wash paired with `UiUi` subtle top-right ambient tint. */
+/** Clean, flat base canvas free of radial aurora or decorative background glows. */
 fun Modifier.uiUiAmbientCanvas(
     colors: UiUiColors,
-    accentGlow: Boolean = true,
+    baseColor: Color = colors.groupedBackground,
 ): Modifier = drawWithContent {
-    drawRect(colors.groupedBackground)
-    if (accentGlow) {
-        val topTint = colors.primary.copy(alpha = if (colors.isDark) 0.07f else 0.055f)
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(topTint, Color.Transparent),
-                center = Offset(size.width * 0.88f, size.height * 0.06f),
-                radius = (size.maxDimension * 0.65f).coerceAtLeast(1f),
-            ),
-        )
-    }
+    drawRect(baseColor)
     drawContent()
 }
 
@@ -111,29 +84,29 @@ fun Modifier.uiUiGlassSurface(
         val resolvedShape = shape()
         val fallbackBg = when (style) {
             UiUiGlassStyle.Tinted -> effectiveAccent.copy(alpha = 0.94f)
-            UiUiGlassStyle.LiquidLens -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.90f else 0.95f)
-            UiUiGlassStyle.Clear -> if (isDark) colors.groupedCardElevated.copy(alpha = 0.72f) else colors.groupedCard.copy(alpha = 0.86f)
-            UiUiGlassStyle.Regular -> colors.groupedCard.copy(alpha = if (isDark) 0.82f else 0.90f)
-            UiUiGlassStyle.Frosted -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.90f else 0.96f)
+            UiUiGlassStyle.LiquidLens -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.84f else 0.95f)
+            UiUiGlassStyle.Clear -> if (isDark) colors.groupedCardElevated.copy(alpha = 0.62f) else colors.groupedCard.copy(alpha = 0.84f)
+            UiUiGlassStyle.Regular -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.78f else 0.90f)
+            UiUiGlassStyle.Frosted -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.88f else 0.96f)
         }
         val rim = when {
-            style == UiUiGlassStyle.Tinted -> Color.White.copy(alpha = if (isDark) 0.25f else 0.42f)
-            isDark -> Color.White.copy(alpha = 0.14f)
+            style == UiUiGlassStyle.Tinted -> Color.White.copy(alpha = if (isDark) 0.28f else 0.42f)
+            isDark -> Color.White.copy(alpha = 0.20f)
             else -> colors.separator.copy(alpha = 0.55f)
         }
         return this
             .let { mod -> if (layerBlock != null) mod.graphicsLayer(layerBlock) else mod }
             .clip(resolvedShape)
             .background(fallbackBg, resolvedShape)
-            .border(0.6.dp, rim, resolvedShape)
+            .border(if (isDark) 0.75.dp else 0.6.dp, rim, resolvedShape)
     }
 
     val blurDp = when (style) {
         UiUiGlassStyle.Clear -> 2.dp
-        UiUiGlassStyle.Regular -> 5.dp
+        UiUiGlassStyle.Regular -> 8.dp
         UiUiGlassStyle.LiquidLens -> 1.5.dp
-        UiUiGlassStyle.Frosted -> 16.dp
-        UiUiGlassStyle.Tinted -> 5.dp
+        UiUiGlassStyle.Frosted -> 18.dp
+        UiUiGlassStyle.Tinted -> 6.dp
     }
 
     val lensHeightDp = 7.dp
@@ -147,19 +120,19 @@ fun Modifier.uiUiGlassSurface(
             vibrancy()
             when (style) {
                 UiUiGlassStyle.Regular -> colorControls(
-                    brightness = if (isDark) -0.05f else 0.04f,
-                    contrast = if (isDark) 1.12f else 1.06f,
-                    saturation = if (isDark) 1.25f else 1.18f,
+                    brightness = if (isDark) 0.05f else 0.04f,
+                    contrast = if (isDark) 1.08f else 1.06f,
+                    saturation = if (isDark) 1.15f else 1.18f,
                 )
                 UiUiGlassStyle.Frosted -> colorControls(
-                    brightness = if (isDark) -0.04f else 0.05f,
-                    contrast = 1.06f,
+                    brightness = if (isDark) 0.04f else 0.05f,
+                    contrast = if (isDark) 1.05f else 1.06f,
                     saturation = 1.08f,
                 )
                 UiUiGlassStyle.LiquidLens -> colorControls(
-                    brightness = if (isDark) 0.03f else 0.06f,
+                    brightness = if (isDark) 0.07f else 0.06f,
                     contrast = 1.10f,
-                    saturation = if (isDark) 1.26f else 1.16f,
+                    saturation = if (isDark) 1.20f else 1.16f,
                 )
                 UiUiGlassStyle.Tinted -> colorControls(
                     brightness = if (isDark) 0.04f else 0.02f,
@@ -188,11 +161,11 @@ fun Modifier.uiUiGlassSurface(
         },
         highlight = {
             Highlight(
-                width = if (style == UiUiGlassStyle.LiquidLens) 0.85.dp else 0.65.dp,
+                width = if (style == UiUiGlassStyle.LiquidLens) 0.85.dp else 0.75.dp,
                 blurRadius = 1.2.dp,
                 alpha = when {
-                    style == UiUiGlassStyle.Tinted -> if (isDark) 0.46f else 0.64f
-                    isDark -> 0.36f
+                    style == UiUiGlassStyle.Tinted -> if (isDark) 0.52f else 0.64f
+                    isDark -> 0.44f
                     else -> 0.74f
                 },
                 style = HighlightStyle.Default(
@@ -205,31 +178,42 @@ fun Modifier.uiUiGlassSurface(
         },
         shadow = {
             when (style) {
+                UiUiGlassStyle.Regular -> Shadow(
+                    radius = 12.dp,
+                    offset = DpOffset(0.dp, 4.dp),
+                    color = Color.Black,
+                    alpha = if (isDark) 0.24f else 0.10f,
+                )
                 UiUiGlassStyle.LiquidLens -> Shadow(
                     radius = 9.dp,
                     offset = DpOffset(0.dp, 3.dp),
                     color = Color.Black,
-                    alpha = if (isDark) 0.34f else 0.16f,
+                    alpha = if (isDark) 0.30f else 0.16f,
                 )
                 UiUiGlassStyle.Frosted -> Shadow(
                     radius = 20.dp,
                     offset = DpOffset(0.dp, 8.dp),
                     color = Color.Black,
-                    alpha = if (isDark) 0.44f else 0.16f,
+                    alpha = if (isDark) 0.38f else 0.16f,
                 )
                 else -> null
             }
         },
         innerShadow = {
-            if (style == UiUiGlassStyle.LiquidLens) {
-                InnerShadow(
+            when (style) {
+                UiUiGlassStyle.LiquidLens -> InnerShadow(
                     radius = 3.dp,
                     offset = DpOffset(0.dp, 1.dp),
                     color = Color.White,
-                    alpha = if (isDark) 0.14f else 0.36f,
+                    alpha = if (isDark) 0.16f else 0.36f,
                 )
-            } else {
-                null
+                UiUiGlassStyle.Regular -> InnerShadow(
+                    radius = 2.5.dp,
+                    offset = DpOffset(0.dp, 1.dp),
+                    color = Color.White,
+                    alpha = if (isDark) 0.10f else 0.24f,
+                )
+                else -> null
             }
         },
         onDrawBackdrop = { drawBackdrop ->
@@ -246,10 +230,10 @@ fun Modifier.uiUiGlassSurface(
                 val shorterDp = size.minDimension / density
                 val sizeRatio = ((shorterDp - 64f) / 40f).coerceIn(0f, 1f)
                 val defaultTint = when (style) {
-                    UiUiGlassStyle.Clear -> if (isDark) 0.20f else 0.38f
-                    UiUiGlassStyle.Regular -> if (isDark) lerp(0.58f, 0.74f, sizeRatio) else 0.66f
-                    UiUiGlassStyle.LiquidLens -> if (isDark) 0.36f else 0.64f
-                    UiUiGlassStyle.Frosted -> if (isDark) 0.78f else 0.88f
+                    UiUiGlassStyle.Clear -> if (isDark) 0.18f else 0.36f
+                    UiUiGlassStyle.Regular -> if (isDark) lerp(0.38f, 0.52f, sizeRatio) else 0.62f
+                    UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.60f
+                    UiUiGlassStyle.Frosted -> if (isDark) 0.68f else 0.86f
                     UiUiGlassStyle.Tinted -> 0.66f
                 }
                 val baseSurface = when (style) {
@@ -272,9 +256,10 @@ fun Modifier.uiUiScrollEdgeEffect(
     topHeight: Dp = 0.dp,
     bottomHeight: Dp = 0.dp,
     @Suppress("UNUSED_PARAMETER") blurRadius: Dp = 16.dp,
+    edgeColor: Color = UiUiTheme.colors.groupedBackground,
 ): Modifier {
     val colors = UiUiTheme.colors
-    val pocketColor = colors.groupedBackground
+    val pocketColor = edgeColor
     val midAlpha = if (colors.isDark) 0.62f else 0.54f
     if (topHeight <= 0.dp && bottomHeight <= 0.dp) return this
 

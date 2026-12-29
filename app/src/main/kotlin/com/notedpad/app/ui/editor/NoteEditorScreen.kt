@@ -514,7 +514,7 @@ fun NoteEditorScreen(
                 .layerBackdrop(screenBackdrop)
                 .uiUiAmbientCanvas(
                     colors = colors,
-                    accentGlow = true,
+                    baseColor = colors.editorPaper,
                 ),
         ) {
         AnimatedContent(
@@ -704,6 +704,7 @@ fun NoteEditorScreen(
                 .uiUiScrollEdgeEffect(
                     topHeight = statusPadding + 52.dp,
                     blurRadius = 12.dp,
+                    edgeColor = colors.editorPaper,
                 ),
         )
 

@@ -220,7 +220,6 @@ fun NotesListScreen(
                 .layerBackdrop(screenBackdrop)
                 .uiUiAmbientCanvas(
                     colors = colors,
-                    accentGlow = true,
                 ),
         ) {
         LazyColumn(

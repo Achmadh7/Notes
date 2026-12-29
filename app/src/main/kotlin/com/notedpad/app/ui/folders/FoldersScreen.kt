@@ -205,7 +205,6 @@ fun FoldersScreen(
                 .layerBackdrop(screenBackdrop)
                 .uiUiAmbientCanvas(
                     colors = colors,
-                    accentGlow = true,
                 ),
         ) {
             AnimatedContent(

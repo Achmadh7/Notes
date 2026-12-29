@@ -54,7 +54,9 @@ object UiUiMetrics {
 
 /**
  * Semantic color table mapped from `ktiays/UiUi` (`Source/Colors/Internal/SystemColors.cpp`),
- * preserving Notedpad's original light (`#E0A500`) and dark (`#FFD60A`) gold primary accents.
+ * preserving Notedpad's gold primary accents (`#E0A500` light, `#FFD60A` dark).
+ * Dark mode uses a lifted charcoal-graphite ramp instead of pure `#000000` so translucent
+ * Liquid Glass surfaces remain legible and restful on the eyes.
  */
 @Immutable
 data class UiUiColors(
@@ -137,32 +139,32 @@ data class UiUiColors(
 
         fun dark(): UiUiColors = UiUiColors(
             isDark = true,
-            groupedBackground = Color(0xFF000000),
-            groupedCard = Color(0xFF1C1C1E),
-            groupedCardElevated = Color(0xFF2C2C2E),
-            editorPaper = Color(0xFF000000),
-            labelPrimary = Color(0xFFFFFFFF),
-            labelSecondary = Color(0x99EBEBF5),
-            labelTertiary = Color(0x4DEBEBF5),
-            separator = Color(0x8C545458),
+            groupedBackground = Color(0xFF1A1C20),
+            groupedCard = Color(0xFF25282F),
+            groupedCardElevated = Color(0xFF30343D),
+            editorPaper = Color(0xFF1C1E22),
+            labelPrimary = Color(0xFFF5F5F7),
+            labelSecondary = Color(0xADEBEBF5),
+            labelTertiary = Color(0x66EBEBF5),
+            separator = Color(0x73636874),
             primary = Color(0xFFFFD60A),
             onPrimary = Color(0xFF000000),
             accentGold = Color(0xFFFFD60A),
-            destructiveRed = Color(0xFFFF4245),
+            destructiveRed = Color(0xFFFF7072),
             successGreen = Color(0xFF30D158),
             pinOrange = Color(0xFFFF9230),
             moveIndigo = Color(0xFF6D7CFF),
             mint = Color(0xFF00DAC3),
-            systemFill = Color(0x5C787880),
-            secondaryFill = Color(0x52787880),
-            tertiaryFill = Color(0x3D767680),
+            systemFill = Color(0x528A8F99),
+            secondaryFill = Color(0x428A8F99),
+            tertiaryFill = Color(0x338A8F99),
             highlightYellow = Color(0x55FFD60A),
             highlightPurple = Color(0x55DB34F2),
             highlightPink = Color(0x55FF375F),
             highlightOrange = Color(0x55FF9230),
             highlightMint = Color(0x5500DAC3),
             highlightBlue = Color(0x550091FF),
-            galleryCardBorder = Color(0x28FFFFFF),
+            galleryCardBorder = Color(0x24FFFFFF),
         )
     }
 }
