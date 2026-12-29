@@ -90,15 +90,15 @@ fun Modifier.uiUiGlassSurface(
             UiUiGlassStyle.Frosted -> colors.groupedCardElevated.copy(alpha = if (isDark) 0.88f else 0.96f)
         }
         val rim = when {
-            style == UiUiGlassStyle.Tinted -> Color.White.copy(alpha = if (isDark) 0.28f else 0.42f)
-            isDark -> Color.White.copy(alpha = 0.20f)
+            style == UiUiGlassStyle.Tinted -> Color.White.copy(alpha = if (isDark) 0.18f else 0.42f)
+            isDark -> Color.White.copy(alpha = 0.12f)
             else -> colors.separator.copy(alpha = 0.42f)
         }
         return this
             .let { mod -> if (layerBlock != null) mod.graphicsLayer(layerBlock) else mod }
             .clip(resolvedShape)
             .background(fallbackBg, resolvedShape)
-            .border(if (isDark) 0.75.dp else 0.6.dp, rim, resolvedShape)
+            .border(if (isDark) 0.55.dp else 0.6.dp, rim, resolvedShape)
     }
 
     val blurDp = when (style) {
@@ -165,18 +165,23 @@ fun Modifier.uiUiGlassSurface(
         },
         highlight = {
             Highlight(
-                width = if (style == UiUiGlassStyle.LiquidLens) 0.85.dp else 0.75.dp,
+                width = when {
+                    style == UiUiGlassStyle.LiquidLens -> if (isDark) 0.7.dp else 0.85.dp
+                    isDark -> 0.55.dp
+                    else -> 0.75.dp
+                },
                 blurRadius = 1.2.dp,
                 alpha = when {
-                    style == UiUiGlassStyle.Tinted -> if (isDark) 0.52f else 0.64f
-                    isDark -> 0.44f
+                    style == UiUiGlassStyle.Tinted -> if (isDark) 0.28f else 0.64f
+                    style == UiUiGlassStyle.LiquidLens -> if (isDark) 0.26f else 0.74f
+                    isDark -> 0.22f
                     else -> 0.74f
                 },
                 style = HighlightStyle.Default(
                     color = Color.White,
                     blendMode = BlendMode.Plus,
                     angle = lightAngle,
-                    falloff = 1.0f,
+                    falloff = if (isDark) 1.4f else 1.0f,
                 ),
             )
         },

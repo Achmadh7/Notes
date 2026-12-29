@@ -317,8 +317,7 @@ fun NotesListScreen(
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
                             .clip(UiUiShapes.Control)
-                            .background(colors.groupedCard)
-                            .border(0.75.dp, colors.galleryCardBorder, UiUiShapes.Control),
+                            .background(colors.groupedCard),
                     ) {
                         BasicText(
                             text = "Notes are permanently deleted after 30 days. Swipe left on a note to Recover or Delete.",

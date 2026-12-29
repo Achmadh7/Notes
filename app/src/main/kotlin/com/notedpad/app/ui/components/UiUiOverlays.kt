@@ -139,14 +139,7 @@ fun UiUiGroupedCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(UiUiShapes.Card)
-            .background(colors.groupedCard)
-            .then(
-                if (colors.isDark) {
-                    Modifier.border(0.5.dp, colors.galleryCardBorder, UiUiShapes.Card)
-                } else {
-                    Modifier
-                },
-            ),
+            .background(colors.groupedCard),
         content = content,
     )
 }

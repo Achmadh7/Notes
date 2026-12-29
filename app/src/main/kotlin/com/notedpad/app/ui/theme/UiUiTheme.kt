@@ -163,7 +163,7 @@ data class UiUiColors(
             highlightOrange = Color(0x55FF9230),
             highlightMint = Color(0x5500DAC3),
             highlightBlue = Color(0x550091FF),
-            galleryCardBorder = Color(0x24FFFFFF),
+            galleryCardBorder = Color(0x14FFFFFF),
         )
     }
 }
