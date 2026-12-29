@@ -7,8 +7,17 @@ echo   Notedpad - Build Release
 echo ==========================================
 echo.
 
-if not defined JAVA_HOME if exist "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" (
-    set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+if not exist "%JAVA_HOME%\bin\java.exe" (
+    if exist "%LOCALAPPDATA%\Java\jdk-21\bin\java.exe" (
+        set "JAVA_HOME=%LOCALAPPDATA%\Java\jdk-21"
+    ) else if exist "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" (
+        set "JAVA_HOME=C:\Program Files\Android\Android Studio\jbr"
+    )
+)
+if not exist "%ANDROID_HOME%\platform-tools" (
+    if exist "%LOCALAPPDATA%\Android\Sdk" (
+        set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
+    )
 )
 
 if exist "%~dp0keystore.properties" (
